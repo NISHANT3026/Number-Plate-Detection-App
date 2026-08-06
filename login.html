@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartGate AI — Sign In</title>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --blue:#2563eb;--blue-dk:#1d4ed8;--purple:#7c3aed;
+  --tx:#0f172a;--tx2:#374151;--muted:#6b7280;
+  --bd:#e2e8f0;--bg:#f0f4ff;--card:#fff;
+  --danger:#dc2626;--success:#16a34a;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+
+body{
+  font-family:'Inter',sans-serif; background:var(--bg);
+  display:flex; align-items:center; justify-content:center;
+  min-height:100vh; overflow:hidden;
+}
+
+/* Blurred bg orbs */
+.orb{position:fixed;border-radius:50%;pointer-events:none;filter:blur(80px);opacity:0.5;}
+.orb1{width:400px;height:400px;background:radial-gradient(circle,rgba(37,99,235,0.15),transparent);top:-80px;left:-80px;}
+.orb2{width:350px;height:350px;background:radial-gradient(circle,rgba(124,58,237,0.12),transparent);bottom:-80px;right:-80px;}
+
+.wrap{
+  display:flex; width:100%; max-width:880px; min-height:540px;
+  background:var(--card); border-radius:22px;
+  box-shadow:0 24px 60px rgba(0,0,0,0.1),0 4px 16px rgba(0,0,0,0.06);
+  overflow:hidden; margin:24px;
+  animation:wrapIn 0.5s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes wrapIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Left panel ── */
+.left{
+  width:42%;
+  background:linear-gradient(145deg,#1e40af,#4338ca,#7c3aed);
+  padding:44px 36px; display:flex; flex-direction:column;
+  justify-content:center; color:#fff; position:relative; overflow:hidden;
+}
+
+.left::before,.left::after{
+  content:''; position:absolute; border-radius:50%; pointer-events:none;
+}
+.left::before{width:260px;height:260px;background:rgba(255,255,255,0.06);top:-60px;right:-60px;}
+.left::after {width:200px;height:200px;background:rgba(255,255,255,0.04);bottom:-50px;left:-50px;}
+
+.logo-badge{
+  width:52px;height:52px;background:rgba(255,255,255,0.15);
+  border-radius:14px;display:flex;align-items:center;justify-content:center;
+  font-size:26px;margin-bottom:22px;backdrop-filter:blur(8px);
+  box-shadow:0 4px 12px rgba(0,0,0,0.15);position:relative;
+}
+
+.left h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:25px;font-weight:900;letter-spacing:-0.5px;margin-bottom:8px;position:relative;}
+.tagline{font-size:13px;opacity:0.8;line-height:1.6;margin-bottom:28px;position:relative;}
+
+.features{display:flex;flex-direction:column;gap:10px;position:relative;}
+.feat{display:flex;align-items:center;gap:9px;font-size:12.5px;opacity:0.85;}
+.feat-chk{
+  width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,0.2);
+  display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;
+}
+
+/* ── Right panel ── */
+.right{flex:1;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;}
+
+.right h1{font-family:'Plus Jakarta Sans',sans-serif;font-size:22px;font-weight:800;color:var(--tx);letter-spacing:-0.3px;margin-bottom:5px;}
+.right .sub{font-size:13.5px;color:var(--muted);margin-bottom:28px;}
+
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:15px;}
+label{font-size:11.5px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:0.4px;}
+
+input{
+  padding:11px 13px;background:#f8fafc;border:1.5px solid var(--bd);
+  border-radius:10px;color:var(--tx);font-family:'Inter',sans-serif;
+  font-size:14px;outline:none;transition:all 0.14s;width:100%;
+}
+input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,0.1);}
+input::placeholder{color:#94a3b8;}
+
+.btn-login{
+  width:100%;padding:12px;margin-top:6px;
+  background:linear-gradient(135deg,var(--blue),#4338ca);
+  border:none;border-radius:10px;color:#fff;
+  font-family:'Inter',sans-serif;font-size:14.5px;font-weight:600;
+  cursor:pointer;transition:all 0.18s;
+  box-shadow:0 4px 12px rgba(37,99,235,0.28);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-login:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,0.38);}
+.btn-login:disabled{opacity:0.65;cursor:not-allowed;transform:none;}
+
+.spnr{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;animation:spin .7s linear infinite;display:none;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.err{display:none;padding:10px 13px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:var(--danger);font-size:13px;margin-bottom:14px;animation:shake .3s ease;}
+.err.show{display:block;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+.hint{margin-top:18px;padding:11px 14px;background:#eff6ff;border-radius:8px;font-size:12.5px;color:var(--blue);border:1px solid #bfdbfe;}
+.hint strong{font-weight:600;}
+
+@media(max-width:600px){.left{display:none;}.right{padding:34px 26px;}}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="wrap">
+  <div class="left">
+    <div class="logo-badge">⬡</div>
+    <h2>SmartGate AI</h2>
+    <p class="tagline">Next-generation intelligent vehicle access control for smart infrastructures.</p>
+    <div class="features">
+      <div class="feat"><span class="feat-chk">✓</span>YOLOv8 + EasyOCR Detection</div>
+      <div class="feat"><span class="feat-chk">✓</span>Real-Time Camera Streaming</div>
+      <div class="feat"><span class="feat-chk">✓</span>Smart Analytics Dashboard</div>
+      <div class="feat"><span class="feat-chk">✓</span>Emergency Blacklist Alerts</div>
+      <div class="feat"><span class="feat-chk">✓</span>QR Visitor Pass System</div>
+      <div class="feat"><span class="feat-chk">✓</span>CSV / Excel Export</div>
+      <div class="feat"><span class="feat-chk">✓</span>Progressive Web App</div>
+    </div>
+  </div>
+
+  <div class="right">
+    <h1>Welcome back 👋</h1>
+    <p class="sub">Sign in to access the SmartGate control panel.</p>
+
+    <div class="err" id="err"></div>
+
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="user" placeholder="Enter username" autocomplete="username"/>
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="pass" placeholder="••••••••" autocomplete="current-password"/>
+    </div>
+
+    <button class="btn-login" id="loginBtn" onclick="doLogin()">
+      <div class="spnr" id="spnr"></div>
+      <span id="loginTxt">Sign In →</span>
+    </button>
+
+    <div class="hint">
+      <strong>Default credentials:</strong> admin / smartgate123
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("keydown", e => { if(e.key==="Enter") doLogin(); });
+
+async function doLogin(){
+  const btn=document.getElementById("loginBtn");
+  const err=document.getElementById("err");
+  const spnr=document.getElementById("spnr");
+  const txt=document.getElementById("loginTxt");
+  const user=document.getElementById("user").value.trim();
+  const pass=document.getElementById("pass").value;
+
+  err.classList.remove("show");
+  if(!user||!pass){err.textContent="Please enter username and password.";err.classList.add("show");return;}
+
+  btn.disabled=true;spnr.style.display="block";txt.textContent="Authenticating…";
+
+  try{
+    const r=await fetch("/api/login",{method:"POST",credentials:"include",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({username:user,password:pass})});
+    const d=await r.json();
+    if(r.ok){txt.textContent="Access granted ✓";setTimeout(()=>window.location.href="/dashboard",400);}
+    else{
+      err.textContent=d.error||"Authentication failed.";err.classList.add("show");
+      btn.disabled=false;spnr.style.display="none";txt.textContent="Sign In →";
+    }
+  }catch{
+    err.textContent="Cannot reach server — is Flask running?";err.classList.add("show");
+    btn.disabled=false;spnr.style.display="none";txt.textContent="Sign In →";
+  }
+}
+</script>
+</body>
+</html>

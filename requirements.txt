@@ -1,0 +1,41 @@
+# ============================================================
+# SmartGate AI v4 — requirements.txt
+# Python 3.10 or 3.11 ONLY
+# Install: pip install -r requirements.txt
+# ============================================================
+
+# ── Web Framework ──────────────────────────────────────────
+flask==3.0.3
+flask-socketio==5.3.6
+flask-cors==4.0.1
+flask-sqlalchemy==3.1.1
+
+# Async WSGI server (required for Socket.IO)
+eventlet==0.35.2
+
+# ── AI / Computer Vision ───────────────────────────────────
+opencv-python-headless==4.9.0.80
+ultralytics==8.2.0
+easyocr==1.7.1
+
+# ── Image Processing ───────────────────────────────────────
+Pillow==10.2.0
+numpy==1.26.4
+
+# ── Security ───────────────────────────────────────────────
+werkzeug==3.0.3
+python-dotenv==1.0.1
+
+# ── Database ───────────────────────────────────────────────
+SQLAlchemy==2.0.30
+
+# ── Scheduling (auto-cleanup) ──────────────────────────────
+apscheduler==3.10.4
+
+# ── Utilities ──────────────────────────────────────────────
+requests==2.32.3
+python-dateutil==2.9.0.post0
+
+# ── Reports & Export ───────────────────────────────────────
+openpyxl==3.1.4
+qrcode==7.4.2

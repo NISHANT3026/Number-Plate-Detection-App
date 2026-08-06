@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartGate AI — Events</title>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="stylesheet" href="/style.css"/>
+<script src="/script.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">⬡</div>
+      <div class="brand-text"><div class="title">SmartGate</div><div class="sub">AI v4</div></div>
+    </div>
+    <div class="nav">
+      <div class="nav-section">Main</div>
+      <a href="/dashboard"     class="nav-link"><span class="ni">📊</span>Dashboard</a>
+      <a href="/vehicles-page" class="nav-link"><span class="ni">🚗</span>Vehicles</a>
+      <a href="/events-page"   class="nav-link active"><span class="ni">📋</span>Events Log</a>
+      <div class="nav-section">Export</div>
+      <a href="/api/export/events"      class="nav-link"><span class="ni">📄</span>CSV Export</a>
+      <a href="/api/export/events/xlsx" class="nav-link"><span class="ni">📊</span>Excel Export</a>
+    </div>
+    <div class="sidebar-footer">
+      <button class="btn-logout" onclick="logout()">⏻ Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <div class="g-bar"></div>
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1>Gate Event Log</h1>
+        <div class="sub" id="totalInfo">Loading…</div>
+      </div>
+      <div class="topbar-right">
+        <a href="/api/export/events"      class="btn">📄 CSV</a>
+        <a href="/api/export/events/xlsx" class="btn btn-primary">📊 Excel</a>
+      </div>
+    </div>
+
+    <div class="page-body page-enter">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📋 All Gate Events</span>
+          <div class="search-row">
+            <input type="date" id="dateFilter" class="form-control" onchange="loadEvents(1)" style="min-width:140px;color-scheme:light;"/>
+            <select id="typeFilter" class="form-control" onchange="loadEvents(1)" style="min-width:110px;">
+              <option value="">All Types</option>
+              <option value="ENTRY">Entry</option>
+              <option value="ALERT">Alert</option>
+              <option value="VISITOR">Visitor</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--tx-4);white-space:nowrap;cursor:pointer;">
+              <input type="checkbox" id="blOnly" onchange="loadEvents(1)"/>
+              Blacklisted only
+            </label>
+            <button class="btn" onclick="clearFilters()">Clear</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Plate</th><th>Event</th><th>Status</th>
+                <th>Confidence</th><th>Method</th><th>Duration</th><th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="eTbody">
+              <tr><td colspan="8"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <button class="btn btn-sm" onclick="changePage(-1)">← Prev</button>
+          <span class="page-info" id="pageInfo">Page 1</span>
+          <button class="btn btn-sm" onclick="changePage(1)">Next →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+let page=1;
+
+async function loadEvents(p=1){
+  page=p;
+  const date =document.getElementById("dateFilter").value;
+  const type =document.getElementById("typeFilter").value;
+  const blOnly=document.getElementById("blOnly").checked;
+
+  let url=`/api/gate-events?page=${p}&limit=50`;
+  if(date)   url+=`&date=${date}`;
+  if(type)   url+=`&type=${type}`;
+  if(blOnly) url+=`&blacklisted=true`;
+
+  const r=await api(url);
+  if(!r) return;
+  const d=await r.json();
+
+  document.getElementById("totalInfo").textContent=`${d.total} total events`;
+  document.getElementById("pageInfo").textContent=`Page ${p} of ${d.pages||1}`;
+
+  const tbody=document.getElementById("eTbody");
+  if(!d.events.length){
+    tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📋</div><p>No events found</p></div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML=d.events.map(e=>{
+    const typeBadge=e.event_type==="ALERT"
+      ?`<span class="badge badge-red">${e.event_type}</span>`
+      :e.event_type==="VISITOR"
+        ?`<span class="badge badge-purple">${e.event_type}</span>`
+        :`<span class="badge badge-blue">${e.event_type}</span>`;
+    const mBadge=e.detect_method?`<span class="badge badge-gray" style="font-size:10px;">${e.detect_method}</span>`:"—";
+    const dur=e.detect_duration?`<span class="time-text">${e.detect_duration}ms</span>`:"—";
+
+    return `<tr ${e.is_blacklisted?'style="background:#fef9f9;"':''}>
+      <td><span class="time-text">${e.id}</span></td>
+      <td><span class="plate-text">${e.plate_number}</span></td>
+      <td>${typeBadge}</td>
+      <td>${statusBadge(e.is_blacklisted,e.is_authorized)}</td>
+      <td>${confBar(e.confidence)}</td>
+      <td>${mBadge}</td>
+      <td>${dur}</td>
+      <td><span class="time-text">${fmtDateTime(e.timestamp)}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+function changePage(dir){ loadEvents(Math.max(1,page+dir)); }
+
+function clearFilters(){
+  document.getElementById("dateFilter").value="";
+  document.getElementById("typeFilter").value="";
+  document.getElementById("blOnly").checked=false;
+  loadEvents(1);
+}
+
+loadEvents(1);
+</script>
+</body>
+</html>

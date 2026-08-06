@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartGate AI — Dashboard</title>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="stylesheet" href="/style.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="/script.js" defer></script>
+<style>
+.content-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;}
+@media(max-width:1080px){.content-grid{grid-template-columns:1fr;}}
+
+.ev-row{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;border-bottom:1px solid #f1f5f9;gap:8px;
+  animation:rowIn .2s ease both;}
+.ev-row:hover{background:var(--bg-hover);}
+.ev-row:last-child{border-bottom:none;}
+.ev-l{display:flex;align-items:center;gap:10px;}
+.ev-av{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.ev-av.e{background:#eff6ff;}.ev-av.a{background:#fef2f2;}
+.ev-plate{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--blue);}
+.ev-meta{font-size:11px;color:var(--tx-5);margin-top:1px;}
+
+.ip-row{display:flex;gap:8px;margin-bottom:12px;}
+.ip-row .form-control{flex:1;font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+/* System indicators */
+.sys-bar{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;border-bottom:1px solid var(--bd);}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">⬡</div>
+      <div class="brand-text"><div class="title">SmartGate</div><div class="sub">AI v4</div></div>
+    </div>
+    <div class="nav">
+      <div class="nav-section">Main</div>
+      <a href="/dashboard"     class="nav-link active"><span class="ni">📊</span>Dashboard</a>
+      <a href="/vehicles-page" class="nav-link"><span class="ni">🚗</span>Vehicles</a>
+      <a href="/events-page"   class="nav-link"><span class="ni">📋</span>Events Log</a>
+      <div class="nav-section">Actions</div>
+      <a href="#" class="nav-link" onclick="openModal('blModal')"><span class="ni">⛔</span>Blacklist</a>
+      <a href="#" class="nav-link" onclick="openModal('visModal')"><span class="ni">🪪</span>Visitor Pass</a>
+      <div class="nav-section">Export</div>
+      <a href="/api/export/events"      class="nav-link"><span class="ni">📄</span>Events CSV</a>
+      <a href="/api/export/events/xlsx" class="nav-link"><span class="ni">📊</span>Events Excel</a>
+      <a href="/api/export/vehicles"    class="nav-link"><span class="ni">🚗</span>Vehicles CSV</a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="admin-block">
+        <div class="admin-av" id="adminAv">A</div>
+        <div><div class="admin-name" id="adminName">Admin</div><div class="admin-role">Administrator</div></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">⏻ Sign Out</button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="g-bar"></div>
+
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1>Control Center</h1>
+        <div class="sub" id="clockEl">—</div>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-blue" id="modelBadge" style="display:none;"></span>
+        <div class="s-pill offline" id="wsBadge"><div class="pulse"></div><span>OFFLINE</span></div>
+        <button id="installBtn" class="btn" style="display:none;" onclick="installPWA()">📲 Install</button>
+        <button class="btn btn-primary" onclick="refreshDashboard()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- System Status Bar -->
+    <div class="sys-bar" id="sysBar">
+      <div class="sys-item" id="sysAI">
+        <div class="sys-dot warn"></div><span>AI Loading…</span>
+      </div>
+      <div class="sys-item" id="sysCam">
+        <div class="sys-dot offline"></div><span>Camera Off</span>
+      </div>
+      <div class="sys-item" id="sysDB">
+        <div class="sys-dot ok"></div><span>DB Ready</span>
+      </div>
+      <div class="sys-item" id="sysAPI">
+        <div class="sys-dot ok"></div><span>API Online</span>
+      </div>
+      <div class="sys-item">
+        <div class="sys-dot ok"></div><span id="fpsDisplay">0 FPS</span>
+      </div>
+    </div>
+
+    <div class="page-body page-enter">
+
+      <!-- Stat cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon si-blue">📥</div>
+          <div class="stat-content">
+            <div class="stat-label">Today's Entries</div>
+            <div class="stat-value"><span class="counter" id="statEntries">—</span></div>
+            <div class="stat-meta">Gate events today</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-green">✅</div>
+          <div class="stat-content">
+            <div class="stat-label">Authorized</div>
+            <div class="stat-value"><span class="counter" id="statAuth">—</span></div>
+            <div class="stat-meta">Registered vehicles</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-red">🚨</div>
+          <div class="stat-content">
+            <div class="stat-label">Blocked Today</div>
+            <div class="stat-value"><span class="counter" id="statBlocked">—</span></div>
+            <div class="stat-meta">Blacklist triggers</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-purple">🎯</div>
+          <div class="stat-content">
+            <div class="stat-label">Avg Confidence</div>
+            <div class="stat-value" id="statConf">—</div>
+            <div class="stat-meta">Detection accuracy</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-yellow">🪪</div>
+          <div class="stat-content">
+            <div class="stat-label">Visitors Today</div>
+            <div class="stat-value"><span class="counter" id="statVis">—</span></div>
+            <div class="stat-meta">QR pass entries</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-sky">⛔</div>
+          <div class="stat-content">
+            <div class="stat-label">Blacklisted</div>
+            <div class="stat-value"><span class="counter" id="statBL">—</span></div>
+            <div class="stat-meta">Total blocked plates</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content grid -->
+      <div class="content-grid">
+
+        <!-- Left col -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+
+          <!-- Camera card -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">🎥 Live Camera Feed</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="camStatus" style="font-size:12px;color:var(--tx-4);">Inactive</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="mode-tabs" style="margin-bottom:12px;">
+                <button class="mode-tab active" id="tab-browser" onclick="switchMode('browser')">Browser Cam</button>
+                <button class="mode-tab" id="tab-ip"     onclick="switchMode('ip')">IP Webcam</button>
+                <button class="mode-tab" id="tab-server" onclick="switchMode('server')">Server Cam</button>
+              </div>
+
+              <div class="ip-row" id="ipRow" style="display:none;">
+                <input type="text" id="ipIn" class="form-control" placeholder="192.168.1.5"/>
+                <input type="text" id="portIn" class="form-control" placeholder="8080" style="max-width:80px;"/>
+                <button class="btn btn-primary" onclick="startIpCam()">Connect</button>
+              </div>
+
+              <div class="https-notice" id="httpsNote">
+                ⚠️ <strong>Mobile HTTPS required:</strong> Use <code>ngrok http 5000</code> for HTTPS
+                or open on <strong>localhost</strong>.
+              </div>
+
+              <div class="camera-view" id="camView">
+                <video id="browserVid" autoplay muted playsinline style="display:none;width:100%;height:100%;object-fit:cover;"></video>
+                <img   id="serverFeed" style="display:none;width:100%;height:100%;object-fit:cover;" alt="Feed"/>
+                <div class="cam-placeholder" id="camPlaceholder">
+                  <div class="cam-icon">📷</div>
+                  <span>Select a camera source</span>
+                </div>
+                <div class="scan-overlay" id="scanOv">
+                  <div class="scan-line"></div>
+                  <div class="cc tl"></div><div class="cc tr"></div>
+                  <div class="cc bl"></div><div class="cc br"></div>
+                </div>
+                <div class="fps-overlay" id="fpsBadge" style="display:none;">0 FPS</div>
+                <div class="ai-pulse" id="aiPulse" style="display:none;"></div>
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+                <button class="btn btn-primary" id="startBtn" onclick="startCamera()">▶ Start Camera</button>
+                <button class="btn btn-danger"  id="stopBtn"  onclick="stopCamera()" style="display:none;">⏹ Stop</button>
+                <button class="btn"             id="capBtn"   onclick="captureFrame()" style="display:none;">
+                  <span id="capSpinner" class="spinner" style="display:none;"></span>📸 Detect Plate
+                </button>
+                <button class="btn" id="autoBtn" onclick="toggleAuto()">⚡ Auto: Off</button>
+              </div>
+
+              <!-- Detection result -->
+              <div class="det-result" id="detResult" style="margin-top:12px;">
+                <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--tx-4);">Detected Plate</div>
+                <div class="det-plate-num" id="detPlate">—</div>
+                <div class="det-meta" id="detMeta"></div>
+                <div class="det-owner" id="detOwner"></div>
+                <div class="det-duration" id="detDuration"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hourly chart -->
+          <div class="card">
+            <div class="card-header"><span class="card-title">📈 Hourly Activity — Today</span></div>
+            <div class="card-body"><div class="chart-wrap"><canvas id="hourlyChart"></canvas></div></div>
+          </div>
+
+          <!-- Weekly trend -->
+          <div class="card">
+            <div class="card-header"><span class="card-title">📆 7-Day Traffic Trend</span></div>
+            <div class="card-body"><div class="chart-wrap"><canvas id="weeklyChart"></canvas></div></div>
+          </div>
+        </div>
+
+        <!-- Right col: recent events -->
+        <div class="card" style="display:flex;flex-direction:column;overflow:hidden;max-height:820px;">
+          <div class="card-header">
+            <span class="card-title">⚡ Recent Events</span>
+            <span id="recentCnt" style="font-size:12px;color:var(--tx-4);">—</span>
+          </div>
+          <div id="recentList" style="overflow-y:auto;flex:1;"></div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- MODAL: Blacklist -->
+<div class="modal-overlay" id="blModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">⛔ Add to Blacklist</span>
+      <button class="modal-close" onclick="closeModal('blModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <div class="field-label">Plate Number *</div>
+        <input type="text" id="blPlate" class="form-control" placeholder="MH12AB1234" style="text-transform:uppercase;font-family:monospace;letter-spacing:1px;"/>
+      </div>
+      <div class="field">
+        <div class="field-label">Reason</div>
+        <input type="text" id="blReason" class="form-control" placeholder="Stolen, Threat, Suspicious…"/>
+      </div>
+      <div class="field">
+        <div class="field-label">Threat Level</div>
+        <select id="blThreat" class="form-control">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('blModal')">Cancel</button>
+      <button class="btn btn-danger" id="blSubmit" onclick="submitBL()">Add to Blacklist</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Visitor Pass -->
+<div class="modal-overlay" id="visModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <span class="modal-title">🪪 Create Visitor Pass</span>
+      <button class="modal-close" onclick="closeModal('visModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="field" style="grid-column:1/-1;">
+          <div class="field-label">Visitor Name *</div>
+          <input type="text" id="vName" class="form-control" placeholder="Full name"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Phone</div>
+          <input type="text" id="vPhone" class="form-control" placeholder="+91 XXXXX XXXXX"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Vehicle Plate</div>
+          <input type="text" id="vPlate" class="form-control" placeholder="MH12AB1234" style="text-transform:uppercase;font-family:monospace;"/>
+        </div>
+        <div class="field" style="grid-column:1/-1;">
+          <div class="field-label">Purpose</div>
+          <input type="text" id="vPurpose" class="form-control" placeholder="Meeting, Delivery, Interview…"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Host Name</div>
+          <input type="text" id="vHost" class="form-control" placeholder="Visiting whom"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Valid For</div>
+          <select id="vHours" class="form-control">
+            <option value="2">2 Hours</option><option value="4">4 Hours</option>
+            <option value="8">8 Hours</option><option value="24" selected>24 Hours</option>
+            <option value="48">48 Hours</option>
+          </select>
+        </div>
+      </div>
+      <div id="qrArea" style="display:none;text-align:center;padding:10px 0 0;">
+        <img id="qrImg" style="width:160px;height:160px;border-radius:10px;border:1px solid var(--bd);"/>
+        <p style="margin-top:8px;font-size:13px;color:var(--success);font-weight:600;">✓ QR Pass Generated</p>
+        <a id="qrDl" href="#" download="visitor-pass.png" class="btn btn-sm" style="margin-top:8px;">⬇ Download QR</a>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('visModal')">Close</button>
+      <button class="btn btn-primary" id="visBtn" onclick="submitVisitor()">Generate Pass</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────
+const S = {
+  mode:'browser', camActive:false,
+  autoOn:false, autoTimer:null,
+  stream:null, hChart:null, wChart:null,
+};
+
+// ── Init ──────────────────────────────────────────────────
+startClock("clockEl");
+connectSocket(onSocketPlate);
+
+api("/api/me").then(r=>r?.json()).then(d=>{
+  if(d){ document.getElementById("adminName").textContent=d.username;
+         document.getElementById("adminAv").textContent=d.username[0].toUpperCase(); }
+});
+
+// ── Dashboard refresh ─────────────────────────────────────
+async function refreshDashboard(){
+  const r=await api("/api/analytics");
+  if(!r) return;
+  const d=await r.json();
+
+  animateCounter(document.getElementById("statEntries"), d.today_entries);
+  animateCounter(document.getElementById("statAuth"),    d.authorized_today);
+  animateCounter(document.getElementById("statBlocked"), d.blocked_today);
+  animateCounter(document.getElementById("statVis"),     d.visitors_today);
+  animateCounter(document.getElementById("statBL"),      d.blacklist_count);
+  document.getElementById("statConf").textContent = (d.avg_confidence||0)+"%";
+  document.getElementById("recentCnt").textContent = d.today_entries+" today";
+
+  renderRecent(d.recent_events);
+  renderHourly(d.hourly);
+  renderWeekly(d.weekly);
+  refreshSystemStatus();
+}
+
+function renderRecent(events){
+  const el=document.getElementById("recentList");
+  if(!events?.length){
+    el.innerHTML='<div class="empty-state"><div class="empty-icon">📋</div><p>No events today</p></div>';
+    return;
+  }
+  el.innerHTML=events.map(e=>`
+    <div class="ev-row">
+      <div class="ev-l">
+        <div class="ev-av ${e.is_blacklisted?'a':'e'}">${e.is_blacklisted?'🚨':'🚗'}</div>
+        <div>
+          <div class="ev-plate">${e.plate_number}</div>
+          <div class="ev-meta">${e.event_type} · ${statusBadge(e.is_blacklisted,e.is_authorized)}</div>
+        </div>
+      </div>
+      <span class="time-text">${fmtTime(e.timestamp)}</span>
+    </div>`).join("");
+}
+
+const CHART_OPTS = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false}},
+  scales:{
+    x:{grid:{color:"rgba(0,0,0,0.04)"},ticks:{color:"#94a3b8",font:{size:10}}},
+    y:{grid:{color:"rgba(0,0,0,0.04)"},ticks:{color:"#94a3b8",font:{size:10}},beginAtZero:true}
+  }
+};
+
+function renderHourly(data){
+  if(S.hChart) S.hChart.destroy();
+  S.hChart=new Chart(document.getElementById("hourlyChart").getContext("2d"),{
+    type:"bar",
+    data:{labels:data.map(h=>`${h.hour}:00`),
+          datasets:[{label:"Entries",data:data.map(h=>h.count),
+            backgroundColor:"rgba(37,99,235,0.1)",borderColor:"rgba(37,99,235,0.6)",
+            borderWidth:1,borderRadius:4}]},
+    options:CHART_OPTS
+  });
+}
+
+function renderWeekly(data){
+  if(S.wChart) S.wChart.destroy();
+  S.wChart=new Chart(document.getElementById("weeklyChart").getContext("2d"),{
+    type:"line",
+    data:{labels:data.map(d=>d.date),
+          datasets:[{label:"Entries",data:data.map(d=>d.count),
+            borderColor:"rgba(37,99,235,0.7)",backgroundColor:"rgba(37,99,235,0.05)",
+            borderWidth:2,pointRadius:4,pointBackgroundColor:"rgba(37,99,235,0.7)",
+            tension:0.35,fill:true}]},
+    options:CHART_OPTS
+  });
+}
+
+// ── Camera ────────────────────────────────────────────────
+function switchMode(m){
+  S.mode=m; stopCamera();
+  document.querySelectorAll(".mode-tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById("tab-"+m).classList.add("active");
+  document.getElementById("ipRow").style.display=(m==="ip")?"flex":"none";
+  document.getElementById("startBtn").style.display=(m==="ip")?"none":"";
+  const note=document.getElementById("httpsNote");
+  note.style.display=(m==="browser"&&location.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(location.hostname))?"block":"none";
+}
+
+async function startCamera(){
+  if(S.mode==="browser") await doBrowserCam();
+  else if(S.mode==="server") await doServerCam();
+}
+
+async function doBrowserCam(){
+  try{
+    S.stream=await startBrowserCamera(document.getElementById("browserVid"));
+    document.getElementById("browserVid").style.display="block";
+    document.getElementById("camPlaceholder").style.display="none";
+    setCamActive(true);
+  }catch(e){ showToast("Camera Error",e.message,"danger"); }
+}
+
+async function doServerCam(){
+  const btn=document.getElementById("startBtn");
+  setLoading(btn,true,"Connecting…");
+  try{
+    const r=await api("/camera/start",{method:"POST",body:JSON.stringify({source:0})});
+    if(!r){setLoading(btn,false);return;}
+    const feed=document.getElementById("serverFeed");
+    feed.src="/video-feed?t="+Date.now(); feed.style.display="block";
+    document.getElementById("camPlaceholder").style.display="none";
+    setCamActive(true);
+  }catch(e){ showToast("Camera Error",e.message,"danger"); }
+  setLoading(btn,false);
+}
+
+async function startIpCam(){
+  const ip=document.getElementById("ipIn").value.trim();
+  const port=document.getElementById("portIn").value.trim()||"8080";
+  if(!ip){ showToast("Required","Enter phone IP","warning"); return; }
+  try{
+    const r=await api("/camera/start",{method:"POST",body:JSON.stringify({ip,port})});
+    if(!r) return;
+    const d=await r.json();
+    if(!r.ok){ showToast("IP Camera Error",d.error,"danger"); return; }
+    const feed=document.getElementById("serverFeed");
+    feed.src="/video-feed?t="+Date.now(); feed.style.display="block";
+    document.getElementById("camPlaceholder").style.display="none";
+    setCamActive(true);
+  }catch(e){ showToast("Connection Error",e.message,"danger"); }
+}
+
+function stopCamera(){
+  if(S.stream){ S.stream.getTracks().forEach(t=>t.stop()); S.stream=null; }
+  document.getElementById("browserVid").style.display="none";
+  document.getElementById("serverFeed").style.display="none";
+  document.getElementById("camPlaceholder").style.display="flex";
+  api("/camera/stop",{method:"POST"}).catch(()=>{});
+  setCamActive(false); stopAuto();
+}
+
+function setCamActive(on){
+  S.camActive=on;
+  document.getElementById("scanOv").classList.toggle("active",on);
+  document.getElementById("startBtn").style.display   =on?"none":"";
+  document.getElementById("stopBtn").style.display    =on?"":"none";
+  document.getElementById("capBtn").style.display     =on?"":"none";
+  document.getElementById("fpsBadge").style.display   =on?"":"none";
+  document.getElementById("aiPulse").style.display    =on?"":"none";
+  document.getElementById("camStatus").textContent    =on?"● Active":"Inactive";
+  document.getElementById("camStatus").style.color    =on?"var(--success)":"var(--tx-4)";
+}
+
+// ── FPS display update ─────────────────────────────────────
+setInterval(async()=>{
+  if(!S.camActive) return;
+  const r=await api("/camera/status");
+  if(r){
+    const d=await r.json();
+    const fps=d.fps||0;
+    const fpsEl=document.getElementById("fpsBadge");
+    if(fpsEl) fpsEl.textContent=`${fps} FPS`;
+    const disp=document.getElementById("fpsDisplay");
+    if(disp) disp.textContent=`${fps} FPS`;
+  }
+},2000);
+
+// ── Detect ────────────────────────────────────────────────
+async function captureFrame(){
+  const btn=document.getElementById("capBtn");
+  const spn=document.getElementById("capSpinner");
+  btn.disabled=true; spn.style.display="block";
+
+  try{
+    let data;
+    if(S.mode==="browser"){
+      const b64=captureFromVideo(document.getElementById("browserVid"));
+      data=await detectPlateFromB64(b64);
+    }else{
+      const r=await api("/capture-detect",{method:"POST"});
+      if(!r){btn.disabled=false;spn.style.display="none";return;}
+      data=await r.json();
+      if(data.error){showToast("Detection Error",data.error,"danger");btn.disabled=false;spn.style.display="none";return;}
+    }
+    if(data.detected||data.plate){
+      showDetection(data);
+      if(data.is_blacklisted) showBlacklistAlert(data.plate,data.reason||"",data.threat_level);
+      refreshDashboard();
+    }else{
+      showToast("No Plate Found","Adjust camera angle or lighting","warning",3000);
+    }
+  }catch(e){ showToast("Error",e.message,"danger"); }
+
+  btn.disabled=false; spn.style.display="none";
+}
+
+function showDetection(d){
+  document.getElementById("detPlate").textContent=d.plate||"—";
+  const meta=document.getElementById("detMeta");
+  meta.innerHTML=statusBadge(d.is_blacklisted,d.is_authorized);
+  if(d.confidence) meta.innerHTML+=`<span class="badge badge-blue">${d.confidence}% conf</span>`;
+  if(d.method)     meta.innerHTML+=`<span class="badge badge-gray">${d.method}</span>`;
+  document.getElementById("detOwner").textContent=
+    d.owner?`Owner: ${d.owner}${d.vehicle_type?" · "+d.vehicle_type:""}${d.phone?" · "+d.phone:""}` : "";
+  document.getElementById("detDuration").textContent=
+    d.detect_duration_ms?`⚡ Detected in ${d.detect_duration_ms}ms`:"";
+  document.getElementById("detResult").className="det-result show"+(d.is_blacklisted?" blacklisted":"");
+}
+
+function onSocketPlate(d){
+  showDetection(d);
+  if(d.is_blacklisted) showBlacklistAlert(d.plate,"",d.threat_level||"medium");
+}
+
+// ── Auto detect ───────────────────────────────────────────
+function toggleAuto(){
+  S.autoOn=!S.autoOn;
+  const btn=document.getElementById("autoBtn");
+  if(S.autoOn){
+    btn.textContent="⚡ Auto: On"; btn.classList.add("btn-primary");
+    S.autoTimer=setInterval(()=>{ if(S.camActive) captureFrame(); },5000);
+  }else{ stopAuto(); }
+}
+function stopAuto(){
+  S.autoOn=false; clearInterval(S.autoTimer);
+  const btn=document.getElementById("autoBtn");
+  btn.textContent="⚡ Auto: Off"; btn.classList.remove("btn-primary");
+}
+
+// ── Blacklist modal ───────────────────────────────────────
+async function submitBL(){
+  const plate=document.getElementById("blPlate").value.trim().toUpperCase();
+  const reason=document.getElementById("blReason").value.trim();
+  const threat=document.getElementById("blThreat").value;
+  if(!plate){showToast("Required","Enter plate number","warning");return;}
+  const btn=document.getElementById("blSubmit");
+  setLoading(btn,true,"Adding…");
+  const r=await api("/api/blacklist",{method:"POST",body:JSON.stringify({plate_number:plate,reason,threat_level:threat})});
+  setLoading(btn,false);
+  if(!r) return;
+  const d=await r.json();
+  if(r.ok){showToast("Added",plate+" blacklisted","success");closeModal("blModal");refreshDashboard();}
+  else showToast("Error",d.error,"danger");
+}
+
+// ── Visitor modal ─────────────────────────────────────────
+async function submitVisitor(){
+  const btn=document.getElementById("visBtn");
+  setLoading(btn,true,"Generating…");
+  const r=await api("/api/visitor-pass",{method:"POST",body:JSON.stringify({
+    name:        document.getElementById("vName").value.trim(),
+    phone:       document.getElementById("vPhone").value.trim(),
+    plate_number:document.getElementById("vPlate").value.trim(),
+    purpose:     document.getElementById("vPurpose").value.trim(),
+    host_name:   document.getElementById("vHost").value.trim(),
+    valid_hours: document.getElementById("vHours").value,
+  })});
+  setLoading(btn,false);
+  if(!r) return;
+  const d=await r.json();
+  if(r.ok){
+    document.getElementById("qrImg").src=d.qr_image;
+    document.getElementById("qrDl").href=d.qr_image;
+    document.getElementById("qrArea").style.display="block";
+    showToast("Pass Created",d.visitor.name,"success");
+  }else showToast("Error",d.error,"danger");
+}
+
+// ── Auto init ─────────────────────────────────────────────
+refreshDashboard();
+setInterval(refreshDashboard,30000);
+setInterval(refreshSystemStatus,5000);
+</script>
+</body>
+</html>

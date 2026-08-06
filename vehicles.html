@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartGate AI — Vehicles</title>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="stylesheet" href="/style.css"/>
+<script src="/script.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">⬡</div>
+      <div class="brand-text"><div class="title">SmartGate</div><div class="sub">AI v4</div></div>
+    </div>
+    <div class="nav">
+      <div class="nav-section">Main</div>
+      <a href="/dashboard"     class="nav-link"><span class="ni">📊</span>Dashboard</a>
+      <a href="/vehicles-page" class="nav-link active"><span class="ni">🚗</span>Vehicles</a>
+      <a href="/events-page"   class="nav-link"><span class="ni">📋</span>Events Log</a>
+      <div class="nav-section">Export</div>
+      <a href="/api/export/vehicles" class="nav-link"><span class="ni">⬇</span>Export CSV</a>
+    </div>
+    <div class="sidebar-footer">
+      <button class="btn-logout" onclick="logout()">⏻ Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="main">
+    <div class="g-bar"></div>
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1>Vehicle Registry</h1>
+        <div class="sub" id="totalInfo">Loading…</div>
+      </div>
+      <div class="topbar-right">
+        <a href="/api/export/vehicles" class="btn">⬇ Export CSV</a>
+        <button class="btn btn-primary" onclick="openModal('regModal')">+ Register</button>
+      </div>
+    </div>
+
+    <div class="page-body page-enter">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🚗 Registered Vehicles</span>
+          <div class="search-row">
+            <input type="text" id="searchInput" class="form-control" placeholder="Search plate or owner…" oninput="debounceLoad()" style="min-width:170px;"/>
+            <select id="typeFilter" class="form-control" onchange="loadVehicles(1)" style="min-width:100px;">
+              <option value="">All Types</option>
+              <option>Car</option><option>Bike</option><option>Truck</option>
+              <option>Bus</option><option>Auto</option><option>Other</option>
+            </select>
+            <select id="sortFilter" class="form-control" onchange="loadVehicles(1)" style="min-width:120px;">
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="name">By Name</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Plate Number</th><th>Owner</th><th>Type</th>
+                <th>Phone</th><th>Entries</th><th>Registered</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="vTbody">
+              <tr><td colspan="7"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <button class="btn btn-sm" onclick="changePage(-1)">← Prev</button>
+          <span class="page-info" id="pageInfo">Page 1</span>
+          <button class="btn btn-sm" onclick="changePage(1)">Next →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Register modal -->
+<div class="modal-overlay" id="regModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <span class="modal-title">🚗 Register Vehicle</span>
+      <button class="modal-close" onclick="closeModal('regModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="field" style="grid-column:1/-1;">
+          <div class="field-label">Plate Number *</div>
+          <input type="text" id="fPlate" class="form-control" placeholder="MH12AB1234" style="text-transform:uppercase;font-family:monospace;letter-spacing:1px;"/>
+        </div>
+        <div class="field" style="grid-column:1/-1;">
+          <div class="field-label">Owner Name *</div>
+          <input type="text" id="fOwner" class="form-control" placeholder="Full name"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Phone</div>
+          <input type="text" id="fPhone" class="form-control" placeholder="+91 XXXXX XXXXX"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Vehicle Type</div>
+          <select id="fType" class="form-control">
+            <option>Car</option><option>Bike</option><option>Truck</option>
+            <option>Bus</option><option>Auto</option><option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-label">Color</div>
+          <input type="text" id="fColor" class="form-control" placeholder="White, Black…"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Notes</div>
+          <input type="text" id="fNotes" class="form-control" placeholder="Optional"/>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('regModal')">Cancel</button>
+      <button class="btn btn-primary" id="regBtn" onclick="registerVehicle()">Register</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let page=1, searchTimer=null;
+
+function debounceLoad(){ clearTimeout(searchTimer); searchTimer=setTimeout(()=>loadVehicles(1),350); }
+
+async function loadVehicles(p=1){
+  page=p;
+  const q    =document.getElementById("searchInput").value.trim();
+  const type =document.getElementById("typeFilter").value;
+  const sort =document.getElementById("sortFilter").value;
+  const r=await api(`/api/vehicles?page=${p}&limit=20&q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&sort=${sort}`);
+  if(!r) return;
+  const d=await r.json();
+
+  document.getElementById("totalInfo").textContent=`${d.total} total vehicles`;
+  document.getElementById("pageInfo").textContent=`Page ${p} of ${d.pages||1}`;
+
+  const tbody=document.getElementById("vTbody");
+  if(!d.vehicles.length){
+    tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">🚗</div><p>No vehicles found</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML=d.vehicles.map(v=>`
+    <tr>
+      <td><span class="plate-text">${v.plate_number}</span></td>
+      <td>${v.owner_name}</td>
+      <td><span class="badge badge-blue">${v.vehicle_type}</span></td>
+      <td><span class="time-text">${v.owner_phone||"—"}</span></td>
+      <td><span class="badge badge-gray">${v.entry_count||0}</span></td>
+      <td><span class="time-text">${fmtDate(v.registered_at)}</span></td>
+      <td>
+        <button class="btn btn-sm btn-danger" onclick="deleteVehicle(${v.id},'${v.plate_number}')">Remove</button>
+      </td>
+    </tr>`).join("");
+}
+
+function changePage(dir){ loadVehicles(Math.max(1,page+dir)); }
+
+async function registerVehicle(){
+  const plate=document.getElementById("fPlate").value.trim().toUpperCase();
+  const owner=document.getElementById("fOwner").value.trim();
+  if(!plate||!owner){showToast("Required","Plate and owner required","warning");return;}
+  const btn=document.getElementById("regBtn");
+  setLoading(btn,true,"Registering…");
+  const r=await api("/api/register-vehicle",{method:"POST",body:JSON.stringify({
+    plate_number:plate,owner_name:owner,
+    owner_phone:document.getElementById("fPhone").value.trim(),
+    vehicle_type:document.getElementById("fType").value,
+    color:document.getElementById("fColor").value.trim(),
+    notes:document.getElementById("fNotes").value.trim(),
+  })});
+  setLoading(btn,false);
+  if(!r) return;
+  const d=await r.json();
+  if(r.ok){showToast("Registered",plate+" added","success");closeModal("regModal");loadVehicles(1);}
+  else showToast("Error",d.error,"danger");
+}
+
+async function deleteVehicle(id,plate){
+  if(!confirm(`Remove ${plate} from registry?`)) return;
+  const r=await api(`/api/vehicles/${id}`,{method:"DELETE"});
+  if(r?.ok){showToast("Removed",plate+" removed","success");loadVehicles(page);}
+}
+
+loadVehicles(1);
+</script>
+</body>
+</html>
