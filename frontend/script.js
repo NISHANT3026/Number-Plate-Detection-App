@@ -177,11 +177,11 @@ function connectSocket(onPlate) {
 
   socket.on("connect", () => {
     const b = document.getElementById("wsBadge");
-    if (b) { b.className="s-pill live"; b.innerHTML='<div class="pulse"></div><span>LIVE</span>'; }
+    if (b) { b.dataset.socketConnected="1"; b.className="s-pill live"; b.innerHTML='<div class="pulse"></div><span>LIVE</span>'; }
   });
   socket.on("disconnect", () => {
     const b = document.getElementById("wsBadge");
-    if (b) { b.className="s-pill offline"; b.innerHTML='<div class="pulse"></div><span>OFFLINE</span>'; }
+    if (b) { delete b.dataset.socketConnected; b.className="s-pill offline"; b.innerHTML='<div class="pulse"></div><span>OFFLINE</span>'; }
   });
   if (onPlate) socket.on("plate_detected", onPlate);
   return socket;
@@ -194,7 +194,7 @@ async function startBrowserCamera(videoEl) {
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video:{ facingMode:"environment", width:{ideal:640}, height:{ideal:480} }, audio:false,
+      video:{ facingMode:"environment", width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} }, audio:false,
     });
     videoEl.srcObject = stream;
     return stream;
@@ -216,8 +216,25 @@ function captureFromVideo(videoEl) {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function captureBurstFromVideo(videoEl, count = 4, gapMs = 130) {
+  const images = [];
+  for (let i = 0; i < count; i += 1) {
+    images.push(captureFromVideo(videoEl));
+    if (i < count - 1) await sleep(gapMs);
+  }
+  return images;
+}
+
 async function detectPlateFromB64(b64) {
   const r = await api("/api/detect-plate",{ method:"POST", body:JSON.stringify({image:b64}) });
+  if (!r) throw new Error("No response from server");
+  return r.json();
+}
+
+async function detectPlateBurstFromB64(images) {
+  const r = await api("/api/detect-plate",{ method:"POST", body:JSON.stringify({images}) });
   if (!r) throw new Error("No response from server");
   return r.json();
 }
@@ -251,29 +268,33 @@ async function refreshSystemStatus() {
   // AI engine indicator
   setSysIndicator("sysAI",
     d.model_ready ? "ok" : "warn",
-    d.model_ready ? (d.active_model||"Model") : "Loading…");
+    d.model_ready ? "AI Ready" : "AI Loading…");
 
   // Camera indicator
+  const localCam = window.smartgateClientCamera?.active;
+  const camRunning = localCam || d.camera?.running;
+  const camLabel = localCam
+    ? `${window.smartgateClientCamera.mode || "Browser"} Cam`
+    : (d.camera?.running ? `Camera ${d.camera.fps||0}fps` : "Camera Off");
   setSysIndicator("sysCam",
-    d.camera?.running ? "active" : "offline",
-    d.camera?.running ? `Camera ${d.camera.fps||0}fps` : "Camera Off");
+    camRunning ? "active" : "offline",
+    camLabel);
 
-  // DB indicator
-  setSysIndicator("sysDB", "ok", `DB ${d.db_events||0} events`);
+  setSysIndicator("sysDB", "ok", "Records Ready");
 
-  // API indicator
-  setSysIndicator("sysAPI", "ok", "API Online");
+  setSysIndicator("sysAPI", "ok", "System Online");
+  const wsBadge = document.getElementById("wsBadge");
+  if (wsBadge && !wsBadge.dataset.socketConnected) {
+    wsBadge.className = "s-pill live";
+    wsBadge.innerHTML = '<div class="pulse"></div><span>LIVE</span>';
+  }
 
   // FPS display
   const fpsEl = document.getElementById("fpsDisplay");
-  if (fpsEl) fpsEl.textContent = `${d.camera?.fps||0} FPS`;
+  if (fpsEl) fpsEl.textContent = localCam ? camLabel : `${d.camera?.fps||0} FPS`;
 
-  // Model badge
   const mb = document.getElementById("modelBadge");
-  if (mb && d.active_model && d.active_model !== "none") {
-    mb.textContent = "🤖 " + d.active_model;
-    mb.style.display = "";
-  }
+  if (mb) mb.style.display = "none";
 }
 
 function setSysIndicator(id, status, label) {

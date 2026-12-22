@@ -11,7 +11,7 @@ cd backend
 if not exist "venv\Scripts\activate" (echo Run setup.bat first! && pause && exit /b 1)
 call venv\Scripts\activate
 echo  ✓ Open: http://localhost:5000
-echo  ✓ Login: admin / smartgate123
+echo Set DEFAULT_ADMIN_PASSWORD in backend/.env before starting.
 echo  ✓ Press CTRL+C to stop
 echo.
 python app.py

@@ -5,14 +5,11 @@
 # ============================================================
 
 from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime, timezone, timedelta
+from datetime import timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
+from time_utils import utcnow, local_iso
 
 db = SQLAlchemy()
-
-
-def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 # ── Admins ────────────────────────────────────────────────
@@ -62,8 +59,8 @@ class Admin(db.Model):
             "role":        self.role,
             "is_active":   self.is_active,
             "login_count": self.login_count,
-            "created_at":  self.created_at.isoformat() if self.created_at else None,
-            "last_login":  self.last_login.isoformat()  if self.last_login  else None,
+            "created_at":  local_iso(self.created_at),
+            "last_login":  local_iso(self.last_login),
         }
 
 
@@ -75,8 +72,17 @@ class Vehicle(db.Model):
     plate_number  = db.Column(db.String(20), unique=True, nullable=False, index=True)
     owner_name    = db.Column(db.String(100), nullable=False)
     owner_phone   = db.Column(db.String(20),  nullable=True)
+    owner_email   = db.Column(db.String(120), nullable=True)
+    department    = db.Column(db.String(100), nullable=True, index=True)
+    designation   = db.Column(db.String(100), nullable=True)
+    owner_id      = db.Column(db.String(50),  nullable=True, index=True)
+    owner_category= db.Column(db.String(30),  nullable=True)  # student, faculty, staff, visitor, vendor
     vehicle_type  = db.Column(db.String(30),  default="Car")
+    make_model    = db.Column(db.String(80),  nullable=True)
     color         = db.Column(db.String(30),  nullable=True)
+    address       = db.Column(db.Text,        nullable=True)
+    emergency_contact = db.Column(db.String(30), nullable=True)
+    parking_slot  = db.Column(db.String(30),  nullable=True)
     is_active     = db.Column(db.Boolean,     default=True)
     registered_at = db.Column(db.DateTime,    default=utcnow)
     notes         = db.Column(db.Text,        nullable=True)
@@ -90,10 +96,19 @@ class Vehicle(db.Model):
             "plate_number":  self.plate_number,
             "owner_name":    self.owner_name,
             "owner_phone":   self.owner_phone,
+            "owner_email":   self.owner_email,
+            "department":    self.department,
+            "designation":   self.designation,
+            "owner_id":      self.owner_id,
+            "owner_category": self.owner_category,
             "vehicle_type":  self.vehicle_type,
+            "make_model":    self.make_model,
             "color":         self.color,
+            "address":       self.address,
+            "emergency_contact": self.emergency_contact,
+            "parking_slot":  self.parking_slot,
             "is_active":     self.is_active,
-            "registered_at": self.registered_at.isoformat() if self.registered_at else None,
+            "registered_at": local_iso(self.registered_at),
             "notes":         self.notes,
             "entry_count":   self.entry_count or 0,
         }
@@ -118,7 +133,7 @@ class Blacklist(db.Model):
             "reason":        self.reason,
             "threat_level":  self.threat_level,
             "added_by":      self.added_by,
-            "added_at":      self.added_at.isoformat() if self.added_at else None,
+            "added_at":      local_iso(self.added_at),
             "trigger_count": self.trigger_count or 0,
         }
 
@@ -156,7 +171,7 @@ class GateEvent(db.Model):
             "gate_id":          self.gate_id,
             "detect_method":    self.detect_method,
             "detect_duration":  self.detect_duration,
-            "timestamp":        self.timestamp.isoformat() if self.timestamp else None,
+            "timestamp":        local_iso(self.timestamp),
         }
 
 
@@ -192,10 +207,10 @@ class Visitor(db.Model):
             "host_name":    self.host_name,
             "plate_number": self.plate_number,
             "qr_token":     self.qr_token,
-            "valid_from":   self.valid_from.isoformat()  if self.valid_from  else None,
-            "valid_until":  self.valid_until.isoformat() if self.valid_until else None,
+            "valid_from":   local_iso(self.valid_from),
+            "valid_until":  local_iso(self.valid_until),
             "used":         self.used,
-            "used_at":      self.used_at.isoformat()     if self.used_at     else None,
+            "used_at":      local_iso(self.used_at),
             "is_valid":     self.is_valid(),
             "created_by":   self.created_by,
         }
@@ -206,14 +221,43 @@ def init_db(app) -> None:
     with app.app_context():
         db.create_all()
         import os
+
+        _ensure_vehicle_columns()
+
         username = os.getenv("DEFAULT_ADMIN_USERNAME", "admin")
-        password = os.getenv("DEFAULT_ADMIN_PASSWORD", "smartgate123")
+        password = os.getenv("DEFAULT_ADMIN_PASSWORD", "")
+        if not password or password == "replace-before-running":
+            raise RuntimeError("Set DEFAULT_ADMIN_PASSWORD in backend/.env before starting SmartGate.")
 
         if not Admin.query.filter_by(username=username).first():
             admin = Admin(username=username, email="admin@smartgate.ai", role="admin")
             admin.set_password(password)
             db.session.add(admin)
             db.session.commit()
-            print(f"[DB] ✓ Default admin created  →  {username} / {password}")
+            print(f"[DB] Default admin created: {username}")
         else:
-            print("[DB] ✓ Database ready.")
+            print("[DB] Database ready.")
+
+
+def _ensure_vehicle_columns() -> None:
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    if "vehicles" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("vehicles")}
+    columns = {
+        "owner_email": "VARCHAR(120)",
+        "department": "VARCHAR(100)",
+        "designation": "VARCHAR(100)",
+        "owner_id": "VARCHAR(50)",
+        "owner_category": "VARCHAR(30)",
+        "make_model": "VARCHAR(80)",
+        "address": "TEXT",
+        "emergency_contact": "VARCHAR(30)",
+        "parking_slot": "VARCHAR(30)",
+    }
+    with db.engine.begin() as conn:
+        for name, ddl in columns.items():
+            if name not in existing:
+                conn.execute(text(f"ALTER TABLE vehicles ADD COLUMN {name} {ddl}"))

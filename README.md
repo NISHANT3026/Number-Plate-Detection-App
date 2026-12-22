@@ -1,4 +1,7 @@
 # SmartGate AI v4
+
+[Open the browser demo](https://nishant3026.github.io/Number-Plate-Detection-App/) · The demo runs in your browser. Server features require the local setup below.
+
 ## Intelligent Vehicle Access Control Ecosystem — Elite Professional Edition
 
 > **SmartGate AI** is a next-generation AI-powered intelligent vehicle access control platform designed for modern smart infrastructures. Combining YOLOv8 computer vision, real-time camera streaming, futuristic SaaS-level UI, intelligent analytics, visitor QR management, emergency blacklist monitoring, and production-grade security — it delivers an investor-demo-ready, startup-grade smart security ecosystem.
@@ -74,7 +77,7 @@ double-click run.bat
 
 REM Step 3 — Open browser
 http://localhost:5000
-Login: admin / smartgate123
+Set your own DEFAULT_ADMIN_PASSWORD and SECRET_KEY in backend/.env before starting.
 ```
 
 ### Manual (VS Code Terminal)
@@ -93,13 +96,13 @@ python app.py
 Copy `.env.example` to `.env` and edit:
 
 ```env
-SECRET_KEY=your-very-long-random-secret-here
+SECRET_KEY=replace-before-running
 MAX_LOGIN_ATTEMPTS=5
 LOCKOUT_MINUTES=15
 SESSION_HOURS=8
 CLEANUP_DAYS=30
 DEFAULT_ADMIN_USERNAME=admin
-DEFAULT_ADMIN_PASSWORD=smartgate123
+DEFAULT_ADMIN_PASSWORD=replace-before-running
 DETECTION_CONF=0.20
 ```
 

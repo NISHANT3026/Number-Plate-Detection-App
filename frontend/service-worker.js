@@ -2,7 +2,7 @@
    SmartGate AI v4 — service-worker.js
    ============================================================ */
 
-const CACHE = "smartgate-v4";
+const CACHE = "smartgate-v19";
 const STATIC = ["/login.html","/style.css","/script.js","/manifest.json",
                 "/assets/icon-192.png","/assets/icon-512.png"];
 

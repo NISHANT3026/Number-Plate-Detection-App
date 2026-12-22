@@ -6,28 +6,36 @@
 # Optimised for: slow laptops, mobile hotspot, weak WiFi
 # ============================================================
 
+import os
 import cv2
 import time
 import logging
 import threading
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from collections import deque
 
 logger = logging.getLogger(__name__)
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
 
 
 @dataclass
 class CameraSettings:
     """All tunable camera parameters in one place."""
     source:                 str | int = 0
-    process_every_n_frames: int       = 5      # AI throttle (1-in-N)
-    jpeg_quality:           int       = 60     # stream quality (lower = faster)
+    process_every_n_frames: int       = _env_int("CAMERA_PROCESS_EVERY_N_FRAMES", 2)
+    jpeg_quality:           int       = _env_int("CAMERA_JPEG_QUALITY", 70)
     reconnect_delay:        float     = 3.0
     max_reconnect_retries:  int       = 5
-    target_width:           int       = 640
-    target_height:          int       = 480
-    fps_cap:                int       = 25     # ~40ms per frame for MJPEG stream
+    target_width:           int       = _env_int("CAMERA_WIDTH", 1280)
+    target_height:          int       = _env_int("CAMERA_HEIGHT", 720)
+    fps_cap:                int       = _env_int("CAMERA_FPS_CAP", 30)
 
 
 class CameraStream:
@@ -109,6 +117,8 @@ class CameraStream:
             "fps":           self.get_fps(),
             "error":         self._error,
             "source":        str(self.settings.source),
+            "width":         self.settings.target_width,
+            "height":        self.settings.target_height,
             "total_frames":  self.total_frames_read,
             "reconnects":    self.total_reconnects,
             "frame_count":   self._frame_count,
@@ -131,6 +141,7 @@ class CameraStream:
         # Force target resolution
         self._cap.set(cv2.CAP_PROP_FRAME_WIDTH,  self.settings.target_width)
         self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.settings.target_height)
+        self._cap.set(cv2.CAP_PROP_FPS,          self.settings.fps_cap)
 
         # MJPEG codec — essential for IP cameras (dramatically reduces latency)
         self._cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))

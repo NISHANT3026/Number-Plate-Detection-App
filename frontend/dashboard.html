@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/style.css"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="/script.js" defer></script>
+<script src="/script.js"></script>
 <style>
 .content-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;}
 @media(max-width:1080px){.content-grid{grid-template-columns:1fr;}}
@@ -48,6 +48,7 @@
       <div class="nav-section">Actions</div>
       <a href="#" class="nav-link" onclick="openModal('blModal')"><span class="ni">⛔</span>Blacklist</a>
       <a href="#" class="nav-link" onclick="openModal('visModal')"><span class="ni">🪪</span>Visitor Pass</a>
+      <a href="#" class="nav-link" onclick="openQrScanner()"><span class="ni">▣</span>Scan Visitor QR</a>
       <div class="nav-section">Export</div>
       <a href="/api/export/events"      class="nav-link"><span class="ni">📄</span>Events CSV</a>
       <a href="/api/export/events/xlsx" class="nav-link"><span class="ni">📊</span>Events Excel</a>
@@ -91,7 +92,7 @@
         <div class="sys-dot ok"></div><span>DB Ready</span>
       </div>
       <div class="sys-item" id="sysAPI">
-        <div class="sys-dot ok"></div><span>API Online</span>
+        <div class="sys-dot ok"></div><span>System Online</span>
       </div>
       <div class="sys-item">
         <div class="sys-dot ok"></div><span id="fpsDisplay">0 FPS</span>
@@ -103,51 +104,11 @@
       <!-- Stat cards -->
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-icon si-blue">📥</div>
-          <div class="stat-content">
-            <div class="stat-label">Today's Entries</div>
-            <div class="stat-value"><span class="counter" id="statEntries">—</span></div>
-            <div class="stat-meta">Gate events today</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon si-green">✅</div>
-          <div class="stat-content">
-            <div class="stat-label">Authorized</div>
-            <div class="stat-value"><span class="counter" id="statAuth">—</span></div>
-            <div class="stat-meta">Registered vehicles</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon si-red">🚨</div>
-          <div class="stat-content">
-            <div class="stat-label">Blocked Today</div>
-            <div class="stat-value"><span class="counter" id="statBlocked">—</span></div>
-            <div class="stat-meta">Blacklist triggers</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon si-purple">🎯</div>
-          <div class="stat-content">
-            <div class="stat-label">Avg Confidence</div>
-            <div class="stat-value" id="statConf">—</div>
-            <div class="stat-meta">Detection accuracy</div>
-          </div>
-        </div>
-        <div class="stat-card">
           <div class="stat-icon si-yellow">🪪</div>
           <div class="stat-content">
             <div class="stat-label">Visitors Today</div>
             <div class="stat-value"><span class="counter" id="statVis">—</span></div>
-            <div class="stat-meta">QR pass entries</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon si-sky">⛔</div>
-          <div class="stat-content">
-            <div class="stat-label">Blacklisted</div>
-            <div class="stat-value"><span class="counter" id="statBL">—</span></div>
-            <div class="stat-meta">Total blocked plates</div>
+            <div class="stat-meta" id="statVisMeta">Unique visitor vehicles</div>
           </div>
         </div>
       </div>
@@ -163,7 +124,7 @@
             <div class="card-header">
               <span class="card-title">🎥 Live Camera Feed</span>
               <div style="display:flex;align-items:center;gap:8px;">
-                <span id="camStatus" style="font-size:12px;color:var(--tx-4);">Inactive</span>
+                <span id="camStatus" style="font-size:12px;color:var(--tx-4);">Starting…</span>
               </div>
             </div>
             <div class="card-body">
@@ -215,6 +176,7 @@
                 <div class="det-plate-num" id="detPlate">—</div>
                 <div class="det-meta" id="detMeta"></div>
                 <div class="det-owner" id="detOwner"></div>
+                <div class="det-owner" id="detDirection"></div>
                 <div class="det-duration" id="detDuration"></div>
               </div>
             </div>
@@ -233,13 +195,42 @@
           </div>
         </div>
 
-        <!-- Right col: recent events -->
-        <div class="card" style="display:flex;flex-direction:column;overflow:hidden;max-height:820px;">
-          <div class="card-header">
-            <span class="card-title">⚡ Recent Events</span>
-            <span id="recentCnt" style="font-size:12px;color:var(--tx-4);">—</span>
+        <!-- Right col -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">▣ Visitor QR Scan</span>
+              <span id="inlineQrLiveStatus" style="font-size:12px;color:var(--tx-4);">Off</span>
+            </div>
+            <div class="card-body">
+              <div class="camera-stage" style="min-height:220px;">
+                <video id="inlineQrVideo" autoplay playsinline muted style="display:none;width:100%;height:220px;object-fit:cover;"></video>
+                <div class="cam-placeholder" id="inlineQrPlaceholder">
+                  <div style="font-size:38px;">▣</div>
+                  <div id="inlineQrStatus">Visitor QR scanner off</div>
+                  <button type="button" class="btn btn-primary" id="inlineQrStartBtn" onclick="startQrScanner('inline')" style="margin-top:4px;">Start Scanner</button>
+                </div>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <div class="field-label">Manual QR Token</div>
+                <input type="text" id="inlineQrManual" class="form-control" placeholder="Paste SMARTGATE:VISITOR:... or token"/>
+              </div>
+              <div id="inlineQrScanResult" class="det-result" style="margin-top:12px;"></div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button class="btn btn-primary" onclick="startQrScanner('inline')">Start Scanner</button>
+                <button class="btn" onclick="submitQrToken(null,'inline')" id="inlineQrSubmitBtn">Register Scan</button>
+                <button class="btn" onclick="stopQrScanner('inline')">Stop</button>
+              </div>
+            </div>
           </div>
-          <div id="recentList" style="overflow-y:auto;flex:1;"></div>
+
+          <div class="card" style="display:flex;flex-direction:column;overflow:hidden;max-height:520px;">
+            <div class="card-header">
+              <span class="card-title">⚡ Recent Events</span>
+              <span id="recentCnt" style="font-size:12px;color:var(--tx-4);">—</span>
+            </div>
+            <div id="recentList" style="overflow-y:auto;flex:1;"></div>
+          </div>
         </div>
       </div>
 
@@ -275,6 +266,39 @@
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('blModal')">Cancel</button>
       <button class="btn btn-danger" id="blSubmit" onclick="submitBL()">Add to Blacklist</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Visitor QR Scanner -->
+<div class="modal-overlay" id="qrScanModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <span class="modal-title">▣ Scan Visitor QR</span>
+      <button class="modal-close" onclick="closeQrScanner()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="camera-stage" style="min-height:260px;">
+          <video id="qrVideo" autoplay playsinline muted style="display:none;width:100%;height:260px;object-fit:cover;"></video>
+          <div class="cam-placeholder" id="qrPlaceholder">
+            <div style="font-size:42px;">▣</div>
+            <div id="qrStatus">Start scanner to read visitor pass</div>
+            <button type="button" class="btn btn-primary" id="qrStartInsideBtn" onclick="startQrScanner()" style="margin-top:4px;">Start Camera</button>
+          </div>
+        </div>
+        <div id="qrLiveStatus" class="time-text">Camera is not started</div>
+        <div class="field">
+          <div class="field-label">Manual QR Token</div>
+          <input type="text" id="qrManual" class="form-control" placeholder="Paste SMARTGATE:VISITOR:... or token"/>
+        </div>
+        <div id="qrScanResult" class="det-result" style="margin-top:0;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeQrScanner()">Close</button>
+      <button class="btn" id="qrStartBtn" onclick="startQrScanner()">Start Camera</button>
+      <button class="btn btn-primary" id="qrSubmitBtn" onclick="submitQrToken()">Register Scan</button>
     </div>
   </div>
 </div>
@@ -320,7 +344,12 @@
       <div id="qrArea" style="display:none;text-align:center;padding:10px 0 0;">
         <img id="qrImg" style="width:160px;height:160px;border-radius:10px;border:1px solid var(--bd);"/>
         <p style="margin-top:8px;font-size:13px;color:var(--success);font-weight:600;">✓ QR Pass Generated</p>
+        <div class="field" style="text-align:left;margin-top:10px;">
+          <div class="field-label">Manual QR Token</div>
+          <input type="text" id="qrGeneratedToken" class="form-control" readonly/>
+        </div>
         <a id="qrDl" href="#" download="visitor-pass.png" class="btn btn-sm" style="margin-top:8px;">⬇ Download QR</a>
+        <button type="button" class="btn btn-sm" onclick="copyGeneratedQrToken()" style="margin-top:8px;">Copy Token</button>
       </div>
     </div>
     <div class="modal-footer">
@@ -335,12 +364,38 @@
 const S = {
   mode:'browser', camActive:false,
   autoOn:false, autoTimer:null,
+  detecting:false,
+  qrStream:null, qrScanOn:false, qrDetector:null,
+  qrServerDecode:false, qrLastServerDecode:0, qrSubmitting:false,
+  qrScanners:{},
   stream:null, hChart:null, wChart:null,
 };
+window.smartgateClientCamera = {active:false, mode:S.mode, fps:0};
+
+const QR_SCANNER_IDS = {
+  modal:{
+    video:"qrVideo", placeholder:"qrPlaceholder", status:"qrStatus",
+    liveStatus:"qrLiveStatus", manual:"qrManual", result:"qrScanResult",
+    submitBtn:"qrSubmitBtn",
+  },
+  inline:{
+    video:"inlineQrVideo", placeholder:"inlineQrPlaceholder", status:"inlineQrStatus",
+    liveStatus:"inlineQrLiveStatus", manual:"inlineQrManual", result:"inlineQrScanResult",
+    submitBtn:"inlineQrSubmitBtn",
+  },
+};
+function esc(v){return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
 
 // ── Init ──────────────────────────────────────────────────
 startClock("clockEl");
 connectSocket(onSocketPlate);
+
+document.getElementById("qrScanModal")?.addEventListener("click", e=>{
+  if(e.target.id === "qrScanModal") closeQrScanner();
+});
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape" && S.qrScanOn) stopQrScanner();
+});
 
 api("/api/me").then(r=>r?.json()).then(d=>{
   if(d){ document.getElementById("adminName").textContent=d.username;
@@ -353,13 +408,10 @@ async function refreshDashboard(){
   if(!r) return;
   const d=await r.json();
 
-  animateCounter(document.getElementById("statEntries"), d.today_entries);
-  animateCounter(document.getElementById("statAuth"),    d.authorized_today);
-  animateCounter(document.getElementById("statBlocked"), d.blocked_today);
   animateCounter(document.getElementById("statVis"),     d.visitors_today);
-  animateCounter(document.getElementById("statBL"),      d.blacklist_count);
-  document.getElementById("statConf").textContent = (d.avg_confidence||0)+"%";
-  document.getElementById("recentCnt").textContent = d.today_entries+" today";
+  document.getElementById("statVisMeta").textContent =
+    `${d.visitor_entries_today || 0} entered / ${d.visitor_exits_today || 0} exited`;
+  document.getElementById("recentCnt").textContent = `${d.recent_events?.length || 0} recent`;
 
   renderRecent(d.recent_events);
   renderHourly(d.hourly);
@@ -376,7 +428,7 @@ function renderRecent(events){
   el.innerHTML=events.map(e=>`
     <div class="ev-row">
       <div class="ev-l">
-        <div class="ev-av ${e.is_blacklisted?'a':'e'}">${e.is_blacklisted?'🚨':'🚗'}</div>
+        <div class="ev-av ${e.is_blacklisted?'a':'e'}">${e.is_blacklisted?'🚨':(e.event_type==="EXIT"?'↗':'↘')}</div>
         <div>
           <div class="ev-plate">${e.plate_number}</div>
           <div class="ev-meta">${e.event_type} · ${statusBadge(e.is_blacklisted,e.is_authorized)}</div>
@@ -459,6 +511,12 @@ async function doServerCam(){
   setLoading(btn,false);
 }
 
+async function startDefaultPlateScanner(){
+  switchMode("server");
+  await startCamera();
+  if(S.camActive && !S.autoOn) startAutoDetect();
+}
+
 async function startIpCam(){
   const ip=document.getElementById("ipIn").value.trim();
   const port=document.getElementById("portIn").value.trim()||"8080";
@@ -486,6 +544,7 @@ function stopCamera(){
 
 function setCamActive(on){
   S.camActive=on;
+  window.smartgateClientCamera = {active:on, mode:S.mode, fps:S.mode==="browser"?null:0};
   document.getElementById("scanOv").classList.toggle("active",on);
   document.getElementById("startBtn").style.display   =on?"none":"";
   document.getElementById("stopBtn").style.display    =on?"":"none";
@@ -499,6 +558,13 @@ function setCamActive(on){
 // ── FPS display update ─────────────────────────────────────
 setInterval(async()=>{
   if(!S.camActive) return;
+  if(S.mode==="browser"){
+    const fpsEl=document.getElementById("fpsBadge");
+    if(fpsEl) fpsEl.textContent="Browser Cam";
+    const disp=document.getElementById("fpsDisplay");
+    if(disp) disp.textContent="Browser Cam";
+    return;
+  }
   const r=await api("/camera/status");
   if(r){
     const d=await r.json();
@@ -512,6 +578,8 @@ setInterval(async()=>{
 
 // ── Detect ────────────────────────────────────────────────
 async function captureFrame(){
+  if(S.detecting) return;
+  S.detecting=true;
   const btn=document.getElementById("capBtn");
   const spn=document.getElementById("capSpinner");
   btn.disabled=true; spn.style.display="block";
@@ -519,13 +587,13 @@ async function captureFrame(){
   try{
     let data;
     if(S.mode==="browser"){
-      const b64=captureFromVideo(document.getElementById("browserVid"));
-      data=await detectPlateFromB64(b64);
+      const images=await captureBurstFromVideo(document.getElementById("browserVid"));
+      data=await detectPlateBurstFromB64(images);
     }else{
       const r=await api("/capture-detect",{method:"POST"});
-      if(!r){btn.disabled=false;spn.style.display="none";return;}
+      if(!r) return;
       data=await r.json();
-      if(data.error){showToast("Detection Error",data.error,"danger");btn.disabled=false;spn.style.display="none";return;}
+      if(data.error){showToast("Detection Error",data.error,"danger");return;}
     }
     if(data.detected||data.plate){
       showDetection(data);
@@ -535,8 +603,10 @@ async function captureFrame(){
       showToast("No Plate Found","Adjust camera angle or lighting","warning",3000);
     }
   }catch(e){ showToast("Error",e.message,"danger"); }
-
-  btn.disabled=false; spn.style.display="none";
+  finally{
+    S.detecting=false;
+    btn.disabled=false; spn.style.display="none";
+  }
 }
 
 function showDetection(d){
@@ -544,9 +614,19 @@ function showDetection(d){
   const meta=document.getElementById("detMeta");
   meta.innerHTML=statusBadge(d.is_blacklisted,d.is_authorized);
   if(d.confidence) meta.innerHTML+=`<span class="badge badge-blue">${d.confidence}% conf</span>`;
-  if(d.method)     meta.innerHTML+=`<span class="badge badge-gray">${d.method}</span>`;
-  document.getElementById("detOwner").textContent=
-    d.owner?`Owner: ${d.owner}${d.vehicle_type?" · "+d.vehicle_type:""}${d.phone?" · "+d.phone:""}` : "";
+  if(d.method)     meta.innerHTML+=`<span class="badge badge-gray">${esc(d.method)}</span>`;
+  const ownerBits = [];
+  if(d.owner) ownerBits.push(`Owner: ${esc(d.owner)}`);
+  if(d.department) ownerBits.push(`Dept: ${esc(d.department)}`);
+  if(d.designation) ownerBits.push(esc(d.designation));
+  if(d.owner_id) ownerBits.push(`ID: ${esc(d.owner_id)}`);
+  if(d.vehicle_type) ownerBits.push(esc(d.vehicle_type));
+  if(d.make_model) ownerBits.push(esc(d.make_model));
+  if(d.phone) ownerBits.push(esc(d.phone));
+  if(d.parking_slot) ownerBits.push(`Slot: ${esc(d.parking_slot)}`);
+  document.getElementById("detOwner").innerHTML = ownerBits.join(" · ");
+  document.getElementById("detDirection").textContent=
+    d.direction?`Movement: ${d.direction}${d.direction_method?" · "+d.direction_method:""}${d.direction_confidence?" · "+d.direction_confidence+"%":""}`:"";
   document.getElementById("detDuration").textContent=
     d.detect_duration_ms?`⚡ Detected in ${d.detect_duration_ms}ms`:"";
   document.getElementById("detResult").className="det-result show"+(d.is_blacklisted?" blacklisted":"");
@@ -559,12 +639,16 @@ function onSocketPlate(d){
 
 // ── Auto detect ───────────────────────────────────────────
 function toggleAuto(){
-  S.autoOn=!S.autoOn;
+  if(S.autoOn) stopAuto();
+  else startAutoDetect();
+}
+function startAutoDetect(){
+  if(S.autoOn) return;
+  S.autoOn=true;
   const btn=document.getElementById("autoBtn");
-  if(S.autoOn){
-    btn.textContent="⚡ Auto: On"; btn.classList.add("btn-primary");
-    S.autoTimer=setInterval(()=>{ if(S.camActive) captureFrame(); },5000);
-  }else{ stopAuto(); }
+  btn.textContent="⚡ Auto: On"; btn.classList.add("btn-primary");
+  captureFrame();
+  S.autoTimer=setInterval(()=>{ if(S.camActive && !S.detecting) captureFrame(); },1500);
 }
 function stopAuto(){
   S.autoOn=false; clearInterval(S.autoTimer);
@@ -606,15 +690,213 @@ async function submitVisitor(){
   if(r.ok){
     document.getElementById("qrImg").src=d.qr_image;
     document.getElementById("qrDl").href=d.qr_image;
+    document.getElementById("qrGeneratedToken").value =
+      `SMARTGATE:VISITOR:${d.visitor.qr_token}`;
     document.getElementById("qrArea").style.display="block";
     showToast("Pass Created",d.visitor.name,"success");
   }else showToast("Error",d.error,"danger");
 }
 
+async function copyGeneratedQrToken(){
+  const token=document.getElementById("qrGeneratedToken")?.value || "";
+  if(!token){showToast("No Token","Generate a visitor pass first","warning");return;}
+  try{
+    await navigator.clipboard.writeText(token);
+    showToast("Copied","Manual QR token copied","success");
+  }catch(_){
+    document.getElementById("qrGeneratedToken").select();
+    showToast("Select Token","Token is selected for copying","info");
+  }
+}
+
+// ── Visitor QR scanner ────────────────────────────────────
+function qrState(scope="modal"){
+  if(!S.qrScanners[scope]){
+    S.qrScanners[scope]={
+      stream:null, scanOn:false, detector:null,
+      serverDecode:false, lastServerDecode:0, submitting:false,
+    };
+  }
+  return S.qrScanners[scope];
+}
+
+function qrId(scope, key){
+  return QR_SCANNER_IDS[scope]?.[key] || QR_SCANNER_IDS.modal[key];
+}
+
+function qrEl(scope, key){
+  return document.getElementById(qrId(scope,key));
+}
+
+function resetQrScannerUi(scope, clearManual=false){
+  const result=qrEl(scope,"result");
+  if(result){
+    result.className="det-result";
+    result.innerHTML="";
+  }
+  if(clearManual){
+    const manual=qrEl(scope,"manual");
+    if(manual) manual.value="";
+  }
+}
+
+function openQrScanner(){
+  openModal("qrScanModal");
+  resetQrScannerUi("modal", true);
+  qrEl("modal","status").textContent="Starting camera…";
+  qrEl("modal","liveStatus").textContent="Opening scanner";
+  startQrScanner("modal");
+}
+
+function closeQrScanner(){
+  stopQrScanner("modal");
+  closeModal("qrScanModal");
+}
+
+async function startQrScanner(scope="modal", opts={}){
+  const st=qrState(scope);
+  const status=qrEl(scope,"status");
+  const liveStatus=qrEl(scope,"liveStatus");
+  if(st.scanOn){
+    if(liveStatus) liveStatus.textContent="Camera is already scanning";
+    return;
+  }
+
+  try{
+    const otherScope = scope === "modal" ? "inline" : "modal";
+    stopQrScanner(otherScope, {silent:true});
+
+    st.detector = ("BarcodeDetector" in window)
+      ? (st.detector || new BarcodeDetector({formats:["qr_code"]}))
+      : null;
+    st.serverDecode = !st.detector;
+
+    const video=qrEl(scope,"video");
+    st.stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:"environment", width:{ideal:1280}, height:{ideal:720}},
+      audio:false,
+    });
+    video.srcObject=st.stream;
+    video.style.display="block";
+    qrEl(scope,"placeholder").style.display="none";
+    st.scanOn=true;
+    status.textContent="Point camera at visitor QR";
+    if(liveStatus){
+      liveStatus.textContent = st.serverDecode
+        ? "Camera started. Hold the QR steady inside the frame."
+        : "Camera started. Point it at the visitor QR.";
+    }
+    scanQrLoop(scope);
+  }catch(e){
+    if(status) status.textContent="Camera unavailable. Paste the token manually.";
+    if(liveStatus) liveStatus.textContent=opts.quiet
+      ? "Click Start Scanner if camera permission is needed"
+      : "Camera could not start";
+    if(!opts.quiet) showToast("QR Camera Error",e.message,"danger");
+  }
+}
+
+function stopQrScanner(scope="modal", opts={}){
+  const st=qrState(scope);
+  st.scanOn=false;
+  if(st.stream){
+    st.stream.getTracks().forEach(t=>t.stop());
+    st.stream=null;
+  }
+  const video=qrEl(scope,"video");
+  if(video){ video.srcObject=null; video.style.display="none"; }
+  const ph=qrEl(scope,"placeholder");
+  if(ph) ph.style.display="flex";
+  st.serverDecode=false;
+  if(!opts.silent){
+    const liveStatus=qrEl(scope,"liveStatus");
+    if(liveStatus) liveStatus.textContent="Camera is not started";
+  }
+}
+
+async function scanQrLoop(scope="modal"){
+  const st=qrState(scope);
+  const video=qrEl(scope,"video");
+  if(!st.scanOn || !video) return;
+  try{
+    if(video.readyState >= 2 && !st.submitting){
+      let value="";
+      if(st.detector){
+        const codes=await st.detector.detect(video);
+        value = codes.length ? (codes[0].rawValue || "") : "";
+      }else{
+        const now=Date.now();
+        if(now - st.lastServerDecode > 650){
+          st.lastServerDecode=now;
+          value = await detectQrFromVideo(video);
+        }
+      }
+      if(value){
+        const manual=qrEl(scope,"manual");
+        if(manual) manual.value=value;
+        await submitQrToken(value, scope);
+        stopQrScanner(scope);
+        return;
+      }
+    }
+  }catch(e){
+    console.warn("[QR] scan failed", e);
+  }
+  requestAnimationFrame(()=>scanQrLoop(scope));
+}
+
+async function detectQrFromVideo(video){
+  const c=document.createElement("canvas");
+  const maxW=720;
+  const scale=Math.min(1, maxW / Math.max(video.videoWidth || maxW, 1));
+  c.width=Math.max(1, Math.round((video.videoWidth || maxW) * scale));
+  c.height=Math.max(1, Math.round((video.videoHeight || 405) * scale));
+  c.getContext("2d").drawImage(video,0,0,c.width,c.height);
+  const image=c.toDataURL("image/jpeg",0.78);
+  const r=await api("/api/visitor-qr-detect",{method:"POST",body:JSON.stringify({image})});
+  if(!r || !r.ok) return "";
+  const d=await r.json();
+  return d.qr || "";
+}
+
+async function submitQrToken(value, scope="modal"){
+  const st=qrState(scope);
+  const manual=qrEl(scope,"manual");
+  const token=(value || manual?.value || "").trim();
+  if(!token){showToast("Required","Scan or paste visitor QR token","warning");return;}
+  if(st.submitting) return;
+  st.submitting=true;
+  const btn=qrEl(scope,"submitBtn");
+  setLoading(btn,true,"Registering…");
+  try{
+    const r=await api("/api/visitor-scan",{method:"POST",body:JSON.stringify({qr:token})});
+    if(!r) return;
+    const d=await r.json();
+    const out=qrEl(scope,"result");
+    if(r.ok){
+      out.className="det-result show";
+      out.innerHTML=`
+        <div class="det-main">${d.event_type} registered</div>
+        <div class="det-sub">${d.visitor?.name || "Visitor"} ${d.event?.plate_number ? "· "+d.event.plate_number : ""}</div>
+        <div class="det-sub">${fmtDateTime(d.event?.timestamp)}</div>`;
+      showToast("Visitor Scan",d.message,"success");
+      refreshDashboard();
+    }else{
+      out.className="det-result show blacklisted";
+      out.innerHTML=`<div class="det-main">Scan failed</div><div class="det-sub">${d.error || "Invalid QR"}</div>`;
+      showToast("QR Error",d.error || "Invalid QR","danger");
+    }
+  }finally{
+    setLoading(btn,false);
+    st.submitting=false;
+  }
+}
+
 // ── Auto init ─────────────────────────────────────────────
 refreshDashboard();
-setInterval(refreshDashboard,30000);
+setInterval(refreshDashboard,5000);
 setInterval(refreshSystemStatus,5000);
+setTimeout(()=>startDefaultPlateScanner(),900);
 </script>
 </body>
 </html>

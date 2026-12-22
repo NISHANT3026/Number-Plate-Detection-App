@@ -28,7 +28,7 @@ echo.
 echo  ╔══════════════════════════════════════════╗
 echo  ║   Setup complete! Run: run.bat           ║
 echo  ║   Open: http://localhost:5000            ║
-echo  ║   Login: admin / smartgate123           ║
+echo Set DEFAULT_ADMIN_PASSWORD in backend/.env before starting.
 echo  ╚══════════════════════════════════════════╝
 echo.
 pause
