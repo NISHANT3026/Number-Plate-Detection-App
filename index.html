@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartGate AI</title>
+<style>
+:root{--c:#1b5297;--bg:#f1f5fb;--muted:#526076;--line:#d9e0e8;color:#14243a;font:16px/1.55 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0;background:var(--bg)}main{max-width:1056px;margin:auto;padding:0 clamp(16px,4vw,40px) 36px}
+header,footer,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}header,footer{padding:20px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:.9rem}header strong{color:var(--c);letter-spacing:.11em;font-size:.8rem;text-transform:uppercase}header span{padding:5px 12px;background:white;border:1px solid var(--line);border-radius:30px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,5vw,3.5rem);letter-spacing:-.045em;line-height:1.08;margin:36px 0 14px}h2{font-size:1.24rem;letter-spacing:-.02em;margin:0 0 12px}p{color:var(--muted);margin:8px 0 16px}.intro{max-width:760px;font-size:1.07rem;margin-bottom:27px}
+section,.metric{background:white;border:1px solid var(--line);border-radius:15px;padding:clamp(16px,3vw,26px);margin-bottom:16px;min-width:0}
+.grid,.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:16px}.stats{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px;margin:12px 0 18px}.metric{margin:0;padding:15px 18px;font-size:.88rem;color:var(--muted)}.metric b{display:block;font-size:1.7rem;letter-spacing:-.04em;color:var(--c);line-height:1.4}
+button,select,input,textarea,.btn{font:inherit;border-radius:8px;border:1px solid #bac6d3;padding:10px 14px;color:#14243a;background:white;max-width:100%}button,.btn{cursor:pointer;font-weight:600;line-height:1.4}
+button:hover,.btn:hover{border-color:var(--c);box-shadow:0 2px 8px #07112719}button.primary,button[aria-pressed=true],.btn{color:#fff;background:var(--c);border-color:var(--c);text-decoration:none}button:disabled{opacity:.5;cursor:default}
+input[type=range]{accent-color:var(--c);width:100%;padding:10px 0}input[type=radio]{accent-color:var(--c);width:18px;height:18px}label{display:block;font-weight:600;margin-bottom:8px}
+select,textarea,input:not([type=radio]){width:100%}textarea{resize:vertical}a{color:var(--c);font-weight:600}small{color:var(--muted)}
+.line{padding:14px 0;border-bottom:1px solid var(--line)}.line:last-child{border:0}.line label{display:flex;gap:10px;align-items:center;cursor:pointer}.actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 3px}
+.track{height:12px;border-radius:6px;background:#edf1f4;overflow:hidden;margin-top:7px}.track div{height:100%;background:var(--c);border-radius:6px;transition:width .18s}
+.notice{padding:14px 16px;background:var(--bg);border-radius:10px;margin:14px 0;overflow-wrap:anywhere}footer{border:0;font-size:.88rem}svg{width:100%;display:block}img{max-width:100%}button:focus-visible,input:focus-visible{outline:3px solid #e3a20c;outline-offset:3px}
+@media(max-width:540px){.stats{grid-template-columns:repeat(2,1fr)}.metric{padding:11px}.metric b{font-size:1.35rem}header{gap:6px}h1{margin-top:23px}.actions button{font-size:.94rem}section{border-radius:12px}}
+</style></head><body><main><header><strong>Gate 01 · Access control</strong><span>Browser demo</span></header>
+<h1>SmartGate AI</h1><p class="intro">Try a registered, unknown or blocked vehicle and follow the gate log. All plates are fictional. The simulation uses sample reads in place of camera recognition.</p><div class="grid"><section><h2>Simulated plate reader</h2><div style="background:#192d43;padding:36px 12px;border-radius:10px;text-align:center"><strong id="plate" style="display:inline-block;padding:8px 18px;background:#fffdf3;border-radius:7px;font:700 28px monospace;letter-spacing:2px"></strong></div>
+ <div class="line"><label for="car">Vehicle</label><select id="car"><option value="DEMO 01">Resident · DEMO 01</option><option value="DEMO 02">Visitor · DEMO 02</option><option value="DEMO 03">Blocked · DEMO 03</option></select></div>
+ <div class="actions"><button id="enter" class="primary">Scan entry</button><button id="exit">Scan exit</button></div><div class="notice" id="status" aria-live="polite"></div></section>
+ <section><div class="row"><h2>Gate activity</h2><button id="reset">Reset log</button></div><div class="stats" id="stats"></div><div id="log"></div></section></div>
+<footer> <a href="https://github.com/NISHANT3026/Number-Plate-Detection-App">View source ↗</a></footer></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), metric=(k,v)=>'<div class="metric">'+k+'<b>'+v+'</b></div>', bar=(name,value,pct)=>'<div class="line"><div class="row"><span>'+name+'</span><b>'+value+'</b></div><div class="track"><div style="width:'+Math.min(100,Math.max(0,pct))+'%"></div></div></div>';
+let inside=new Set(),events=[],denied=0;
+ function render(){ $('plate').textContent=$('car').value;$('stats').innerHTML=metric('On site',inside.size)+metric('Denied',denied);
+ $('log').innerHTML=events.slice(0,6).map(e=>'<div class="line"><div class="row"><b>'+e.car+' · '+e.action+'</b><small>'+e.time+'</small></div>'+e.msg+'</div>').join('')||'<p>Scan a vehicle to record its first event.</p>'}
+ function scan(entry){let car=$('car').value,msg='';
+ if(car.endsWith('03'))msg='Denied · Blocked plate';else if(car.endsWith('02'))msg='Denied · Visitor pass required';else if(inside.has(car)===entry)msg=entry?'Denied · Already inside':'Denied · No matching entry';else{msg='Allowed · Resident';if(entry)inside.add(car);else inside.delete(car)}
+ if(msg.startsWith('Denied'))denied++;
+ events.unshift({car,action:entry?'Entry':'Exit',msg,time:new Date().toLocaleTimeString()});$('status').textContent=msg;render()}
+ $('car').onchange=()=>{$('status').textContent='Ready to scan';render()};$('enter').onclick=()=>scan(true);$('exit').onclick=()=>scan(false);
+ $('reset').onclick=()=>{events=[];denied=0;inside.clear();$('car').onchange()};$('car').onchange()
+</script></body></html>
