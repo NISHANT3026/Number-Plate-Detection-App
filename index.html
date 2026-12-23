@@ -1,37 +1,162 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SmartGate AI</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartGate AI — Sign In</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-:root{--c:#1b5297;--bg:#f1f5fb;--muted:#526076;--line:#d9e0e8;color:#14243a;font:16px/1.55 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-*{box-sizing:border-box}body{margin:0;background:var(--bg)}main{max-width:1056px;margin:auto;padding:0 clamp(16px,4vw,40px) 36px}
-header,footer,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}header,footer{padding:20px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:.9rem}header strong{color:var(--c);letter-spacing:.11em;font-size:.8rem;text-transform:uppercase}header span{padding:5px 12px;background:white;border:1px solid var(--line);border-radius:30px}
-h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,5vw,3.5rem);letter-spacing:-.045em;line-height:1.08;margin:36px 0 14px}h2{font-size:1.24rem;letter-spacing:-.02em;margin:0 0 12px}p{color:var(--muted);margin:8px 0 16px}.intro{max-width:760px;font-size:1.07rem;margin-bottom:27px}
-section,.metric{background:white;border:1px solid var(--line);border-radius:15px;padding:clamp(16px,3vw,26px);margin-bottom:16px;min-width:0}
-.grid,.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:16px}.stats{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px;margin:12px 0 18px}.metric{margin:0;padding:15px 18px;font-size:.88rem;color:var(--muted)}.metric b{display:block;font-size:1.7rem;letter-spacing:-.04em;color:var(--c);line-height:1.4}
-button,select,input,textarea,.btn{font:inherit;border-radius:8px;border:1px solid #bac6d3;padding:10px 14px;color:#14243a;background:white;max-width:100%}button,.btn{cursor:pointer;font-weight:600;line-height:1.4}
-button:hover,.btn:hover{border-color:var(--c);box-shadow:0 2px 8px #07112719}button.primary,button[aria-pressed=true],.btn{color:#fff;background:var(--c);border-color:var(--c);text-decoration:none}button:disabled{opacity:.5;cursor:default}
-input[type=range]{accent-color:var(--c);width:100%;padding:10px 0}input[type=radio]{accent-color:var(--c);width:18px;height:18px}label{display:block;font-weight:600;margin-bottom:8px}
-select,textarea,input:not([type=radio]){width:100%}textarea{resize:vertical}a{color:var(--c);font-weight:600}small{color:var(--muted)}
-.line{padding:14px 0;border-bottom:1px solid var(--line)}.line:last-child{border:0}.line label{display:flex;gap:10px;align-items:center;cursor:pointer}.actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 3px}
-.track{height:12px;border-radius:6px;background:#edf1f4;overflow:hidden;margin-top:7px}.track div{height:100%;background:var(--c);border-radius:6px;transition:width .18s}
-.notice{padding:14px 16px;background:var(--bg);border-radius:10px;margin:14px 0;overflow-wrap:anywhere}footer{border:0;font-size:.88rem}svg{width:100%;display:block}img{max-width:100%}button:focus-visible,input:focus-visible{outline:3px solid #e3a20c;outline-offset:3px}
-@media(max-width:540px){.stats{grid-template-columns:repeat(2,1fr)}.metric{padding:11px}.metric b{font-size:1.35rem}header{gap:6px}h1{margin-top:23px}.actions button{font-size:.94rem}section{border-radius:12px}}
-</style></head><body><main><header><strong>Gate 01 · Access control</strong><span>Browser demo</span></header>
-<h1>SmartGate AI</h1><p class="intro">Try a registered, unknown or blocked vehicle and follow the gate log. All plates are fictional. The simulation uses sample reads in place of camera recognition.</p><div class="grid"><section><h2>Simulated plate reader</h2><div style="background:#192d43;padding:36px 12px;border-radius:10px;text-align:center"><strong id="plate" style="display:inline-block;padding:8px 18px;background:#fffdf3;border-radius:7px;font:700 28px monospace;letter-spacing:2px"></strong></div>
- <div class="line"><label for="car">Vehicle</label><select id="car"><option value="DEMO 01">Resident · DEMO 01</option><option value="DEMO 02">Visitor · DEMO 02</option><option value="DEMO 03">Blocked · DEMO 03</option></select></div>
- <div class="actions"><button id="enter" class="primary">Scan entry</button><button id="exit">Scan exit</button></div><div class="notice" id="status" aria-live="polite"></div></section>
- <section><div class="row"><h2>Gate activity</h2><button id="reset">Reset log</button></div><div class="stats" id="stats"></div><div id="log"></div></section></div>
-<footer> <a href="https://github.com/NISHANT3026/Number-Plate-Detection-App">View source ↗</a></footer></main>
+:root{
+  --blue:#2563eb;--blue-dk:#1d4ed8;--purple:#7c3aed;
+  --tx:#0f172a;--tx2:#374151;--muted:#6b7280;
+  --bd:#e2e8f0;--bg:#f0f4ff;--card:#fff;
+  --danger:#dc2626;--success:#16a34a;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+
+body{
+  font-family:'Inter',sans-serif; background:var(--bg);
+  display:flex; align-items:center; justify-content:center;
+  min-height:100vh; overflow:hidden;
+}
+
+/* Blurred bg orbs */
+.orb{position:fixed;border-radius:50%;pointer-events:none;filter:blur(80px);opacity:0.5;}
+.orb1{width:400px;height:400px;background:radial-gradient(circle,rgba(37,99,235,0.15),transparent);top:-80px;left:-80px;}
+.orb2{width:350px;height:350px;background:radial-gradient(circle,rgba(124,58,237,0.12),transparent);bottom:-80px;right:-80px;}
+
+.wrap{
+  display:flex; width:100%; max-width:880px; min-height:540px;
+  background:var(--card); border-radius:22px;
+  box-shadow:0 24px 60px rgba(0,0,0,0.1),0 4px 16px rgba(0,0,0,0.06);
+  overflow:hidden; margin:24px;
+  animation:wrapIn 0.5s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes wrapIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Left panel ── */
+.left{
+  width:42%;
+  background:linear-gradient(145deg,#1e40af,#4338ca,#7c3aed);
+  padding:44px 36px; display:flex; flex-direction:column;
+  justify-content:center; color:#fff; position:relative; overflow:hidden;
+}
+
+.left::before,.left::after{
+  content:''; position:absolute; border-radius:50%; pointer-events:none;
+}
+.left::before{width:260px;height:260px;background:rgba(255,255,255,0.06);top:-60px;right:-60px;}
+.left::after {width:200px;height:200px;background:rgba(255,255,255,0.04);bottom:-50px;left:-50px;}
+
+.logo-badge{
+  width:52px;height:52px;background:rgba(255,255,255,0.15);
+  border-radius:14px;display:flex;align-items:center;justify-content:center;
+  font-size:26px;margin-bottom:22px;backdrop-filter:blur(8px);
+  box-shadow:0 4px 12px rgba(0,0,0,0.15);position:relative;
+}
+
+.left h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:25px;font-weight:900;letter-spacing:-0.5px;margin-bottom:8px;position:relative;}
+.tagline{font-size:13px;opacity:0.8;line-height:1.6;margin-bottom:28px;position:relative;}
+
+.features{display:flex;flex-direction:column;gap:10px;position:relative;}
+.feat{display:flex;align-items:center;gap:9px;font-size:12.5px;opacity:0.85;}
+.feat-chk{
+  width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,0.2);
+  display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;
+}
+
+/* ── Right panel ── */
+.right{flex:1;padding:52px 44px;display:flex;flex-direction:column;justify-content:center;}
+
+.right h1{font-family:'Plus Jakarta Sans',sans-serif;font-size:22px;font-weight:800;color:var(--tx);letter-spacing:-0.3px;margin-bottom:5px;}
+.right .sub{font-size:13.5px;color:var(--muted);margin-bottom:28px;}
+
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:15px;}
+label{font-size:11.5px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:0.4px;}
+
+input{
+  padding:11px 13px;background:#f8fafc;border:1.5px solid var(--bd);
+  border-radius:10px;color:var(--tx);font-family:'Inter',sans-serif;
+  font-size:14px;outline:none;transition:all 0.14s;width:100%;
+}
+input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,0.1);}
+input::placeholder{color:#94a3b8;}
+
+.btn-login{
+  width:100%;padding:12px;margin-top:6px;
+  background:linear-gradient(135deg,var(--blue),#4338ca);
+  border:none;border-radius:10px;color:#fff;
+  font-family:'Inter',sans-serif;font-size:14.5px;font-weight:600;
+  cursor:pointer;transition:all 0.18s;
+  box-shadow:0 4px 12px rgba(37,99,235,0.28);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-login:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,0.38);}
+.btn-login:disabled{opacity:0.65;cursor:not-allowed;transform:none;}
+
+.spnr{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;animation:spin .7s linear infinite;display:none;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.err{display:none;padding:10px 13px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:var(--danger);font-size:13px;margin-bottom:14px;animation:shake .3s ease;}
+.err.show{display:block;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+.hint{margin-top:18px;padding:11px 14px;background:#eff6ff;border-radius:8px;font-size:12.5px;color:var(--blue);border:1px solid #bfdbfe;}
+.hint strong{font-weight:600;}
+
+@media(max-width:600px){.left{display:none;}.right{padding:34px 26px;}}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="wrap">
+  <div class="left">
+    <div class="logo-badge">⬡</div>
+    <h2>SmartGate AI</h2>
+    <p class="tagline">Next-generation intelligent vehicle access control for smart infrastructures.</p>
+    <div class="features">
+      <div class="feat"><span class="feat-chk">✓</span>YOLOv8 + EasyOCR Detection</div>
+      <div class="feat"><span class="feat-chk">✓</span>Real-Time Camera Streaming</div>
+      <div class="feat"><span class="feat-chk">✓</span>Smart Analytics Dashboard</div>
+      <div class="feat"><span class="feat-chk">✓</span>Emergency Blacklist Alerts</div>
+      <div class="feat"><span class="feat-chk">✓</span>QR Visitor Pass System</div>
+      <div class="feat"><span class="feat-chk">✓</span>CSV / Excel Export</div>
+      <div class="feat"><span class="feat-chk">✓</span>Progressive Web App</div>
+    </div>
+  </div>
+
+  <div class="right">
+    <h1>Welcome back 👋</h1>
+    <p class="sub">Explore the SmartGate control panel with a demo account.</p>
+
+    <div class="err" id="err"></div>
+
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="user" readonly value="Demo operator"/>
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="text" id="pass" readonly value="••••••••"/>
+    </div>
+
+    <button class="btn-login" id="loginBtn" onclick="doLogin()">
+      <div class="spnr" id="spnr"></div>
+      <span id="loginTxt">Open demo →</span>
+    </button>
+
+    <div class="hint">
+      Browser demo · Sample records only. Camera recognition runs on the local server.
+    </div>
+  </div>
+</div>
+
 <script>
-"use strict";
-const $=id=>document.getElementById(id), metric=(k,v)=>'<div class="metric">'+k+'<b>'+v+'</b></div>', bar=(name,value,pct)=>'<div class="line"><div class="row"><span>'+name+'</span><b>'+value+'</b></div><div class="track"><div style="width:'+Math.min(100,Math.max(0,pct))+'%"></div></div></div>';
-let inside=new Set(),events=[],denied=0;
- function render(){ $('plate').textContent=$('car').value;$('stats').innerHTML=metric('On site',inside.size)+metric('Denied',denied);
- $('log').innerHTML=events.slice(0,6).map(e=>'<div class="line"><div class="row"><b>'+e.car+' · '+e.action+'</b><small>'+e.time+'</small></div>'+e.msg+'</div>').join('')||'<p>Scan a vehicle to record its first event.</p>'}
- function scan(entry){let car=$('car').value,msg='';
- if(car.endsWith('03'))msg='Denied · Blocked plate';else if(car.endsWith('02'))msg='Denied · Visitor pass required';else if(inside.has(car)===entry)msg=entry?'Denied · Already inside':'Denied · No matching entry';else{msg='Allowed · Resident';if(entry)inside.add(car);else inside.delete(car)}
- if(msg.startsWith('Denied'))denied++;
- events.unshift({car,action:entry?'Entry':'Exit',msg,time:new Date().toLocaleTimeString()});$('status').textContent=msg;render()}
- $('car').onchange=()=>{$('status').textContent='Ready to scan';render()};$('enter').onclick=()=>scan(true);$('exit').onclick=()=>scan(false);
- $('reset').onclick=()=>{events=[];denied=0;inside.clear();$('car').onchange()};$('car').onchange()
-</script></body></html>
+document.addEventListener("keydown", e => { if(e.key==="Enter") doLogin(); });
+
+function doLogin(){location.href="./dashboard.html"}</script></body></html>

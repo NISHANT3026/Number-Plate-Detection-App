@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartGate AI — Dashboard</title>
+
+<link rel="stylesheet" href="./style.css"/>
+
+
+<script src="./script.js"></script>
+<style>
+.content-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;}
+@media(max-width:1080px){.content-grid{grid-template-columns:1fr;}}
+
+.ev-row{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;border-bottom:1px solid #f1f5f9;gap:8px;
+  animation:rowIn .2s ease both;}
+.ev-row:hover{background:var(--bg-hover);}
+.ev-row:last-child{border-bottom:none;}
+.ev-l{display:flex;align-items:center;gap:10px;}
+.ev-av{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.ev-av.e{background:#eff6ff;}.ev-av.a{background:#fef2f2;}
+.ev-plate{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--blue);}
+.ev-meta{font-size:11px;color:var(--tx-5);margin-top:1px;}
+
+.ip-row{display:flex;gap:8px;margin-bottom:12px;}
+.ip-row .form-control{flex:1;font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+
+/* System indicators */
+.sys-bar{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;border-bottom:1px solid var(--bd);}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><script defer src="./qrcode.js"></script><script defer src="./chart.js" onload="refreshDashboard()"></script></head>
+<body>
+
+<div class="app-shell">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-logo">⬡</div>
+      <div class="brand-text"><div class="title">SmartGate</div><div class="sub">AI v4</div></div>
+    </div>
+    <div class="nav">
+      <div class="nav-section">Main</div>
+      <a href="./dashboard.html"     class="nav-link active"><span class="ni">📊</span>Dashboard</a>
+      <a href="./vehicles.html" class="nav-link"><span class="ni">🚗</span>Vehicles</a>
+      <a href="./events.html"   class="nav-link"><span class="ni">📋</span>Events Log</a>
+      <div class="nav-section">Actions</div>
+      <a href="#" class="nav-link" onclick="openModal('blModal')"><span class="ni">⛔</span>Blacklist</a>
+      <a href="#" class="nav-link" onclick="openModal('visModal')"><span class="ni">🪪</span>Visitor Pass</a>
+      <a href="#" class="nav-link" onclick="openQrScanner()"><span class="ni">▣</span>Scan Visitor QR</a>
+      <div class="nav-section">Export</div>
+      <a href="#" onclick="exportData('events');return false"      class="nav-link"><span class="ni">📄</span>Events CSV</a>
+      <a href="#" onclick="exportData('events');return false" class="nav-link"><span class="ni">📊</span>Events Excel CSV</a>
+      <a href="#" onclick="exportData('vehicles');return false"    class="nav-link"><span class="ni">🚗</span>Vehicles CSV</a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="admin-block">
+        <div class="admin-av" id="adminAv">A</div>
+        <div><div class="admin-name" id="adminName">Admin</div><div class="admin-role">Administrator</div></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">⏻ Exit demo</button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="g-bar"></div>
+
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1>Control Center</h1>
+        <div class="sub" id="clockEl">—</div>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-blue" id="modelBadge" style="display:none;"></span>
+        <div class="s-pill offline" id="wsBadge"><div class="pulse"></div><span>DEMO</span></div>
+        <button id="installBtn" class="btn" style="display:none;" onclick="installPWA()">📲 Install</button>
+        <button class="btn btn-primary" onclick="refreshDashboard()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- System Status Bar -->
+    <div class="sys-bar" id="sysBar">
+      <div class="sys-item" id="sysAI">
+        <div class="sys-dot warn"></div><span>Sample data</span>
+      </div>
+      <div class="sys-item" id="sysCam">
+        <div class="sys-dot offline"></div><span>Camera Off</span>
+      </div>
+      <div class="sys-item" id="sysDB">
+        <div class="sys-dot ok"></div><span>DB Ready</span>
+      </div>
+      <div class="sys-item" id="sysAPI">
+        <div class="sys-dot ok"></div><span>Browser demo</span>
+      </div>
+      <div class="sys-item">
+        <div class="sys-dot ok"></div><span id="fpsDisplay">0 FPS</span>
+      </div>
+    </div>
+
+    <div class="page-body page-enter">
+
+      <!-- Stat cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon si-yellow">🪪</div>
+          <div class="stat-content">
+            <div class="stat-label">Visitors Today</div>
+            <div class="stat-value"><span class="counter" id="statVis">—</span></div>
+            <div class="stat-meta" id="statVisMeta">Unique visitor vehicles</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content grid -->
+      <div class="content-grid">
+
+        <!-- Left col -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+
+          <!-- Camera card -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">🎥 Live Camera Feed</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="camStatus" style="font-size:12px;color:var(--tx-4);">Starting…</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="mode-tabs" style="margin-bottom:12px;">
+                <button class="mode-tab active" id="tab-browser" onclick="switchMode('browser')">Browser Cam · Demo</button>
+                <button class="mode-tab" id="tab-ip"     onclick="switchMode('ip')">IP Webcam</button>
+                <button class="mode-tab" id="tab-server" onclick="switchMode('server')">Server Cam</button>
+              </div>
+
+              <div class="ip-row" id="ipRow" style="display:none;">
+                <input type="text" id="ipIn" class="form-control" placeholder="192.168.1.5"/>
+                <input type="text" id="portIn" class="form-control" placeholder="8080" style="max-width:80px;"/>
+                <button class="btn btn-primary" onclick="startIpCam()">Connect</button>
+              </div>
+
+              <div class="https-notice" id="httpsNote">
+                ⚠️ <strong>Mobile HTTPS required:</strong> Use <code>ngrok http 5000</code> for HTTPS
+                or open on <strong>localhost</strong>.
+              </div>
+
+              <div class="camera-view" id="camView">
+                <video id="browserVid" autoplay muted playsinline style="display:none;width:100%;height:100%;object-fit:cover;"></video>
+                <img   id="serverFeed" style="display:none;width:100%;height:100%;object-fit:cover;" alt="Feed"/>
+                <div class="cam-placeholder" id="camPlaceholder">
+                  <div class="cam-icon">📷</div>
+                  <span>Select a camera source</span>
+                </div>
+                <div class="scan-overlay" id="scanOv">
+                  <div class="scan-line"></div>
+                  <div class="cc tl"></div><div class="cc tr"></div>
+                  <div class="cc bl"></div><div class="cc br"></div>
+                </div>
+                <div class="fps-overlay" id="fpsBadge" style="display:none;">0 FPS</div>
+                <div class="ai-pulse" id="aiPulse" style="display:none;"></div>
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+                <button class="btn btn-primary" id="startBtn" onclick="startCamera()">▶ Scan sample</button>
+                <button class="btn btn-danger"  id="stopBtn"  onclick="stopCamera()" style="display:none;">⏹ Stop</button>
+                <button class="btn"             id="capBtn"   onclick="captureFrame()" style="display:none;">
+                  <span id="capSpinner" class="spinner" style="display:none;"></span>📸 Detect Plate
+                </button>
+                <button class="btn" id="autoBtn" onclick="toggleAuto()">⚡ Auto: Off</button>
+              </div>
+
+              <!-- Detection result -->
+              <div class="det-result" id="detResult" style="margin-top:12px;">
+                <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--tx-4);">Detected Plate</div>
+                <div class="det-plate-num" id="detPlate">—</div>
+                <div class="det-meta" id="detMeta"></div>
+                <div class="det-owner" id="detOwner"></div>
+                <div class="det-owner" id="detDirection"></div>
+                <div class="det-duration" id="detDuration"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hourly chart -->
+          <div class="card">
+            <div class="card-header"><span class="card-title">📈 Hourly Activity — Today</span></div>
+            <div class="card-body"><div class="chart-wrap"><canvas id="hourlyChart"></canvas></div></div>
+          </div>
+
+          <!-- Weekly trend -->
+          <div class="card">
+            <div class="card-header"><span class="card-title">📆 7-Day Traffic Trend</span></div>
+            <div class="card-body"><div class="chart-wrap"><canvas id="weeklyChart"></canvas></div></div>
+          </div>
+        </div>
+
+        <!-- Right col -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">▣ Visitor QR Scan</span>
+              <span id="inlineQrLiveStatus" style="font-size:12px;color:var(--tx-4);">Off</span>
+            </div>
+            <div class="card-body">
+              <div class="camera-stage" style="min-height:220px;">
+                <video id="inlineQrVideo" autoplay playsinline muted style="display:none;width:100%;height:220px;object-fit:cover;"></video>
+                <div class="cam-placeholder" id="inlineQrPlaceholder">
+                  <div style="font-size:38px;">▣</div>
+                  <div id="inlineQrStatus">Visitor QR scanner off</div>
+                  <button type="button" class="btn btn-primary" id="inlineQrStartBtn" onclick="startQrScanner('inline')" style="margin-top:4px;">Scanner info</button>
+                </div>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <div class="field-label">Manual QR Token</div>
+                <input type="text" id="inlineQrManual" class="form-control" placeholder="Paste SMARTGATE:VISITOR:... or token"/>
+              </div>
+              <div id="inlineQrScanResult" class="det-result" style="margin-top:12px;"></div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button class="btn btn-primary" onclick="startQrScanner('inline')">Scanner info</button>
+                <button class="btn" onclick="submitQrToken(null,'inline')" id="inlineQrSubmitBtn">Register Scan</button>
+                <button class="btn" onclick="stopQrScanner('inline')">Stop</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;overflow:hidden;max-height:520px;">
+            <div class="card-header">
+              <span class="card-title">⚡ Recent Events</span>
+              <span id="recentCnt" style="font-size:12px;color:var(--tx-4);">—</span>
+            </div>
+            <div id="recentList" style="overflow-y:auto;flex:1;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- MODAL: Blacklist -->
+<div class="modal-overlay" id="blModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">⛔ Add to Blacklist</span>
+      <button class="modal-close" onclick="closeModal('blModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <div class="field-label">Plate Number *</div>
+        <input type="text" id="blPlate" class="form-control" placeholder="MH12AB1234" style="text-transform:uppercase;font-family:monospace;letter-spacing:1px;"/>
+      </div>
+      <div class="field">
+        <div class="field-label">Reason</div>
+        <input type="text" id="blReason" class="form-control" placeholder="Stolen, Threat, Suspicious…"/>
+      </div>
+      <div class="field">
+        <div class="field-label">Threat Level</div>
+        <select id="blThreat" class="form-control">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('blModal')">Cancel</button>
+      <button class="btn btn-danger" id="blSubmit" onclick="submitBL()">Add to Blacklist</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Visitor QR Scanner -->
+<div class="modal-overlay" id="qrScanModal">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <span class="modal-title">▣ Scan Visitor QR</span>
+      <button class="modal-close" onclick="closeQrScanner()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="camera-stage" style="min-height:260px;">
+          <video id="qrVideo" autoplay playsinline muted style="display:none;width:100%;height:260px;object-fit:cover;"></video>
+          <div class="cam-placeholder" id="qrPlaceholder">
+            <div style="font-size:42px;">▣</div>
+            <div id="qrStatus">Start scanner to read visitor pass</div>
+            <button type="button" class="btn btn-primary" id="qrStartInsideBtn" onclick="startQrScanner()" style="margin-top:4px;">Start Camera</button>
+          </div>
+        </div>
+        <div id="qrLiveStatus" class="time-text">Camera is not started</div>
+        <div class="field">
+          <div class="field-label">Manual QR Token</div>
+          <input type="text" id="qrManual" class="form-control" placeholder="Paste SMARTGATE:VISITOR:... or token"/>
+        </div>
+        <div id="qrScanResult" class="det-result" style="margin-top:0;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeQrScanner()">Close</button>
+      <button class="btn" id="qrStartBtn" onclick="startQrScanner()">Start Camera</button>
+      <button class="btn btn-primary" id="qrSubmitBtn" onclick="submitQrToken()">Register Scan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Visitor Pass -->
+<div class="modal-overlay" id="visModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <span class="modal-title">🪪 Create Visitor Pass</span>
+      <button class="modal-close" onclick="closeModal('visModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="field" style="grid-column:1/-1;">
+          <div class="field-label">Visitor Name *</div>
+          <input type="text" id="vName" class="form-control" placeholder="Full name"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Phone</div>
+          <input type="text" id="vPhone" class="form-control" placeholder="+91 XXXXX XXXXX"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Vehicle Plate</div>
+          <input type="text" id="vPlate" class="form-control" placeholder="MH12AB1234" style="text-transform:uppercase;font-family:monospace;"/>
+        </div>
+        <div class="field" style="grid-column:1/-1;">
+          <div class="field-label">Purpose</div>
+          <input type="text" id="vPurpose" class="form-control" placeholder="Meeting, Delivery, Interview…"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Host Name</div>
+          <input type="text" id="vHost" class="form-control" placeholder="Visiting whom"/>
+        </div>
+        <div class="field">
+          <div class="field-label">Valid For</div>
+          <select id="vHours" class="form-control">
+            <option value="2">2 Hours</option><option value="4">4 Hours</option>
+            <option value="8">8 Hours</option><option value="24" selected>24 Hours</option>
+            <option value="48">48 Hours</option>
+          </select>
+        </div>
+      </div>
+      <div id="qrArea" style="display:none;text-align:center;padding:10px 0 0;">
+        <img id="qrImg" style="width:160px;height:160px;border-radius:10px;border:1px solid var(--bd);"/>
+        <p style="margin-top:8px;font-size:13px;color:var(--success);font-weight:600;">✓ QR Pass Generated</p>
+        <div class="field" style="text-align:left;margin-top:10px;">
+          <div class="field-label">Manual QR Token</div>
+          <input type="text" id="qrGeneratedToken" class="form-control" readonly/>
+        </div>
+        <a id="qrDl" href="#" download="visitor-pass.png" class="btn btn-sm" style="margin-top:8px;">⬇ Download QR</a>
+        <button type="button" class="btn btn-sm" onclick="copyGeneratedQrToken()" style="margin-top:8px;">Copy Token</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('visModal')">Close</button>
+      <button class="btn btn-primary" id="visBtn" onclick="submitVisitor()">Generate Pass</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────
+const S = {
+  mode:'browser', camActive:false,
+  autoOn:false, autoTimer:null,
+  detecting:false,
+  qrStream:null, qrScanOn:false, qrDetector:null,
+  qrServerDecode:false, qrLastServerDecode:0, qrSubmitting:false,
+  qrScanners:{},
+  stream:null, hChart:null, wChart:null,
+};
+window.smartgateClientCamera = {active:false, mode:S.mode, fps:0};
+
+const QR_SCANNER_IDS = {
+  modal:{
+    video:"qrVideo", placeholder:"qrPlaceholder", status:"qrStatus",
+    liveStatus:"qrLiveStatus", manual:"qrManual", result:"qrScanResult",
+    submitBtn:"qrSubmitBtn",
+  },
+  inline:{
+    video:"inlineQrVideo", placeholder:"inlineQrPlaceholder", status:"inlineQrStatus",
+    liveStatus:"inlineQrLiveStatus", manual:"inlineQrManual", result:"inlineQrScanResult",
+    submitBtn:"inlineQrSubmitBtn",
+  },
+};
+function esc(v){return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
+
+// ── Init ──────────────────────────────────────────────────
+startClock("clockEl");
+connectSocket(onSocketPlate);
+
+document.getElementById("qrScanModal")?.addEventListener("click", e=>{
+  if(e.target.id === "qrScanModal") closeQrScanner();
+});
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape" && S.qrScanOn) stopQrScanner();
+});
+
+api("/api/me").then(r=>r?.json()).then(d=>{
+  if(d){ document.getElementById("adminName").textContent=d.username;
+         document.getElementById("adminAv").textContent=d.username[0].toUpperCase(); }
+});
+
+// ── Dashboard refresh ─────────────────────────────────────
+async function refreshDashboard(){
+  const r=await api("/api/analytics");
+  if(!r) return;
+  const d=await r.json();
+
+  animateCounter(document.getElementById("statVis"),     d.visitors_today);
+  document.getElementById("statVisMeta").textContent =
+    `${d.visitor_entries_today || 0} entered / ${d.visitor_exits_today || 0} exited`;
+  document.getElementById("recentCnt").textContent = `${d.recent_events?.length || 0} recent`;
+
+  renderRecent(d.recent_events);
+  renderHourly(d.hourly);
+  renderWeekly(d.weekly);
+  refreshSystemStatus();
+}
+
+function renderRecent(events){
+  const el=document.getElementById("recentList");
+  if(!events?.length){
+    el.innerHTML='<div class="empty-state"><div class="empty-icon">📋</div><p>No events today</p></div>';
+    return;
+  }
+  el.innerHTML=events.map(e=>`
+    <div class="ev-row">
+      <div class="ev-l">
+        <div class="ev-av ${e.is_blacklisted?'a':'e'}">${e.is_blacklisted?'🚨':(e.event_type==="EXIT"?'↗':'↘')}</div>
+        <div>
+          <div class="ev-plate">${e.plate_number}</div>
+          <div class="ev-meta">${e.event_type} · ${statusBadge(e.is_blacklisted,e.is_authorized)}</div>
+        </div>
+      </div>
+      <span class="time-text">${fmtTime(e.timestamp)}</span>
+    </div>`).join("");
+}
+
+const CHART_OPTS = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false}},
+  scales:{
+    x:{grid:{color:"rgba(0,0,0,0.04)"},ticks:{color:"#94a3b8",font:{size:10}}},
+    y:{grid:{color:"rgba(0,0,0,0.04)"},ticks:{color:"#94a3b8",font:{size:10}},beginAtZero:true}
+  }
+};
+
+function renderHourly(data){
+  if(!window.Chart)return;if(S.hChart) S.hChart.destroy();
+  S.hChart=new Chart(document.getElementById("hourlyChart").getContext("2d"),{
+    type:"bar",
+    data:{labels:data.map(h=>`${h.hour}:00`),
+          datasets:[{label:"Entries",data:data.map(h=>h.count),
+            backgroundColor:"rgba(37,99,235,0.1)",borderColor:"rgba(37,99,235,0.6)",
+            borderWidth:1,borderRadius:4}]},
+    options:CHART_OPTS
+  });
+}
+
+function renderWeekly(data){
+  if(!window.Chart)return;if(S.wChart) S.wChart.destroy();
+  S.wChart=new Chart(document.getElementById("weeklyChart").getContext("2d"),{
+    type:"line",
+    data:{labels:data.map(d=>d.date),
+          datasets:[{label:"Entries",data:data.map(d=>d.count),
+            borderColor:"rgba(37,99,235,0.7)",backgroundColor:"rgba(37,99,235,0.05)",
+            borderWidth:2,pointRadius:4,pointBackgroundColor:"rgba(37,99,235,0.7)",
+            tension:0.35,fill:true}]},
+    options:CHART_OPTS
+  });
+}
+
+// ── Camera ────────────────────────────────────────────────
+function switchMode(m){
+  S.mode=m; stopCamera();
+  document.querySelectorAll(".mode-tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById("tab-"+m).classList.add("active");
+  document.getElementById("ipRow").style.display=(m==="ip")?"flex":"none";
+  document.getElementById("startBtn").style.display=(m==="ip")?"none":"";
+  const note=document.getElementById("httpsNote");
+  note.style.display=(m==="browser"&&location.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(location.hostname))?"block":"none";
+}
+
+function startCamera(){demoScan()}
+function startIpCam(){showToast('Local server required','Use Scan sample to try a gate event.')}
+function toggleAuto(){showToast('Local server required','Automatic recognition needs a camera.')}
+function stopCamera(){} function captureFrame(){demoScan()}
+function showDetection(d){
+  document.getElementById("detPlate").textContent=d.plate||"—";
+  const meta=document.getElementById("detMeta");
+  meta.innerHTML=statusBadge(d.is_blacklisted,d.is_authorized);
+  if(d.confidence) meta.innerHTML+=`<span class="badge badge-blue">${d.confidence}% conf</span>`;
+  if(d.method)     meta.innerHTML+=`<span class="badge badge-gray">${esc(d.method)}</span>`;
+  const ownerBits = [];
+  if(d.owner) ownerBits.push(`Owner: ${esc(d.owner)}`);
+  if(d.department) ownerBits.push(`Dept: ${esc(d.department)}`);
+  if(d.designation) ownerBits.push(esc(d.designation));
+  if(d.owner_id) ownerBits.push(`ID: ${esc(d.owner_id)}`);
+  if(d.vehicle_type) ownerBits.push(esc(d.vehicle_type));
+  if(d.make_model) ownerBits.push(esc(d.make_model));
+  if(d.phone) ownerBits.push(esc(d.phone));
+  if(d.parking_slot) ownerBits.push(`Slot: ${esc(d.parking_slot)}`);
+  document.getElementById("detOwner").innerHTML = ownerBits.join(" · ");
+  document.getElementById("detDirection").textContent=
+    d.direction?`Movement: ${d.direction}${d.direction_method?" · "+d.direction_method:""}${d.direction_confidence?" · "+d.direction_confidence+"%":""}`:"";
+  document.getElementById("detDuration").textContent=
+    d.detect_duration_ms?`⚡ Detected in ${d.detect_duration_ms}ms`:"";
+  document.getElementById("detResult").className="det-result show"+(d.is_blacklisted?" blacklisted":"");
+}
+
+function onSocketPlate(d){
+  showDetection(d);
+  if(d.is_blacklisted) showBlacklistAlert(d.plate,"",d.threat_level||"medium");
+}
+
+// ── Auto detect ───────────────────────────────────────────
+function originalToggle(){
+  if(S.autoOn) stopAuto();
+  else startAutoDetect();
+}
+function startAutoDetect(){
+  if(S.autoOn) return;
+  S.autoOn=true;
+  const btn=document.getElementById("autoBtn");
+  btn.textContent="⚡ Auto: On"; btn.classList.add("btn-primary");
+  captureFrame();
+  S.autoTimer=setInterval(()=>{ if(S.camActive && !S.detecting) captureFrame(); },1500);
+}
+function stopAuto(){
+  S.autoOn=false; clearInterval(S.autoTimer);
+  const btn=document.getElementById("autoBtn");
+  btn.textContent="⚡ Auto: Off"; btn.classList.remove("btn-primary");
+}
+
+// ── Blacklist modal ───────────────────────────────────────
+async function submitBL(){
+  const plate=document.getElementById("blPlate").value.trim().toUpperCase();
+  const reason=document.getElementById("blReason").value.trim();
+  const threat=document.getElementById("blThreat").value;
+  if(!plate){showToast("Required","Enter plate number","warning");return;}
+  const btn=document.getElementById("blSubmit");
+  setLoading(btn,true,"Adding…");
+  const r=await api("/api/blacklist",{method:"POST",body:JSON.stringify({plate_number:plate,reason,threat_level:threat})});
+  setLoading(btn,false);
+  if(!r) return;
+  const d=await r.json();
+  if(r.ok){showToast("Added",plate+" blacklisted","success");closeModal("blModal");refreshDashboard();}
+  else showToast("Error",d.error,"danger");
+}
+
+// ── Visitor modal ─────────────────────────────────────────
+async function submitVisitor(){
+  const btn=document.getElementById("visBtn");
+  setLoading(btn,true,"Generating…");
+  const r=await api("/api/visitor-pass",{method:"POST",body:JSON.stringify({
+    name:        document.getElementById("vName").value.trim(),
+    phone:       document.getElementById("vPhone").value.trim(),
+    plate_number:document.getElementById("vPlate").value.trim(),
+    purpose:     document.getElementById("vPurpose").value.trim(),
+    host_name:   document.getElementById("vHost").value.trim(),
+    valid_hours: document.getElementById("vHours").value,
+  })});
+  setLoading(btn,false);
+  if(!r) return;
+  const d=await r.json();
+  if(r.ok){
+    document.getElementById("qrImg").src=d.qr_image;
+    document.getElementById("qrDl").href=d.qr_image;
+    document.getElementById("qrGeneratedToken").value =
+      `SMARTGATE:VISITOR:${d.visitor.qr_token}`;
+    document.getElementById("qrArea").style.display="block";
+    showToast("Pass Created",d.visitor.name,"success");
+  }else showToast("Error",d.error,"danger");
+}
+
+async function copyGeneratedQrToken(){
+  const token=document.getElementById("qrGeneratedToken")?.value || "";
+  if(!token){showToast("No Token","Generate a visitor pass first","warning");return;}
+  try{
+    await navigator.clipboard.writeText(token);
+    showToast("Copied","Manual QR token copied","success");
+  }catch(_){
+    document.getElementById("qrGeneratedToken").select();
+    showToast("Select Token","Token is selected for copying","info");
+  }
+}
+
+// ── Visitor QR scanner ────────────────────────────────────
+function qrState(scope="modal"){
+  if(!S.qrScanners[scope]){
+    S.qrScanners[scope]={
+      stream:null, scanOn:false, detector:null,
+      serverDecode:false, lastServerDecode:0, submitting:false,
+    };
+  }
+  return S.qrScanners[scope];
+}
+
+function qrId(scope, key){
+  return QR_SCANNER_IDS[scope]?.[key] || QR_SCANNER_IDS.modal[key];
+}
+
+function qrEl(scope, key){
+  return document.getElementById(qrId(scope,key));
+}
+
+function resetQrScannerUi(scope, clearManual=false){
+  const result=qrEl(scope,"result");
+  if(result){
+    result.className="det-result";
+    result.innerHTML="";
+  }
+  if(clearManual){
+    const manual=qrEl(scope,"manual");
+    if(manual) manual.value="";
+  }
+}
+
+function openQrScanner(){
+  openModal("qrScanModal");
+  resetQrScannerUi("modal", true);
+  qrEl("modal","status").textContent="Starting camera…";
+  qrEl("modal","liveStatus").textContent="Opening scanner";
+  startQrScanner("modal");
+}
+
+function closeQrScanner(){
+  stopQrScanner("modal");
+  closeModal("qrScanModal");
+}
+
+function startQrScanner(scope='modal'){showToast('Browser demo','Paste a demo visitor token to register a scan.')}
+function stopQrScanner(){}
+async function submitQrToken(value, scope="modal"){
+  const st=qrState(scope);
+  const manual=qrEl(scope,"manual");
+  const token=(value || manual?.value || "").trim();
+  if(!token){showToast("Required","Scan or paste visitor QR token","warning");return;}
+  if(st.submitting) return;
+  st.submitting=true;
+  const btn=qrEl(scope,"submitBtn");
+  setLoading(btn,true,"Registering…");
+  try{
+    const r=await api("/api/visitor-scan",{method:"POST",body:JSON.stringify({qr:token})});
+    if(!r) return;
+    const d=await r.json();
+    const out=qrEl(scope,"result");
+    if(r.ok){
+      out.className="det-result show";
+      out.innerHTML=`
+        <div class="det-main">${d.event_type} registered</div>
+        <div class="det-sub">${d.visitor?.name || "Visitor"} ${d.event?.plate_number ? "· "+d.event.plate_number : ""}</div>
+        <div class="det-sub">${fmtDateTime(d.event?.timestamp)}</div>`;
+      showToast("Visitor Scan",d.message,"success");
+      refreshDashboard();
+    }else{
+      out.className="det-result show blacklisted";
+      out.innerHTML=`<div class="det-main">Scan failed</div><div class="det-sub">${d.error || "Invalid QR"}</div>`;
+      showToast("QR Error",d.error || "Invalid QR","danger");
+    }
+  }finally{
+    setLoading(btn,false);
+    st.submitting=false;
+  }
+}
+
+// ── Auto init ─────────────────────────────────────────────
+refreshDashboard();
+setInterval(refreshDashboard,5000);
+setInterval(refreshSystemStatus,5000);
+
+</script>
+</body>
+</html>
