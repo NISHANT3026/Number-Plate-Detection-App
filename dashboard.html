@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>SmartGate AI — Dashboard</title>
 
-<link rel="stylesheet" href="./style.css"/>
+<link rel="stylesheet" href="./style.css?v=mobile2"/>
 
 
-<script src="./script.js"></script>
+<script src="./script.js?v=gate2"></script>
 <style>
 .content-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;}
 @media(max-width:1080px){.content-grid{grid-template-columns:1fr;}}
@@ -64,7 +64,7 @@
   </nav>
 
   <!-- Main -->
-  <main class="main">
+  <main class="main"><nav class="mobile-nav" aria-label="SmartGate pages"><a href="./dashboard.html"     class="nav-link active"><span class="ni">📊</span>Dashboard</a><a href="./vehicles.html" class="nav-link"><span class="ni">🚗</span>Vehicles</a><a href="./events.html"   class="nav-link"><span class="ni">📋</span>Events Log</a><a href="#" class="nav-link" onclick="openModal('blModal')"><span class="ni">⛔</span>Blacklist</a><a href="#" class="nav-link" onclick="openModal('visModal')"><span class="ni">🪪</span>Visitor Pass</a><a href="#" class="nav-link" onclick="openQrScanner()"><span class="ni">▣</span>Scan Visitor QR</a><a class="nav-link" href="./">Exit demo</a></nav>
     <div class="g-bar"></div>
 
     <div class="topbar">
@@ -124,7 +124,7 @@
             <div class="card-header">
               <span class="card-title">🎥 Live Camera Feed</span>
               <div style="display:flex;align-items:center;gap:8px;">
-                <span id="camStatus" style="font-size:12px;color:var(--tx-4);">Starting…</span>
+                <span id="camStatus" style="font-size:12px;color:var(--tx-4);">Sample mode</span>
               </div>
             </div>
             <div class="card-body">
@@ -150,7 +150,7 @@
                 <img   id="serverFeed" style="display:none;width:100%;height:100%;object-fit:cover;" alt="Feed"/>
                 <div class="cam-placeholder" id="camPlaceholder">
                   <div class="cam-icon">📷</div>
-                  <span>Select a camera source</span>
+                  <span>Use Scan sample below</span>
                 </div>
                 <div class="scan-overlay" id="scanOv">
                   <div class="scan-line"></div>
@@ -284,7 +284,7 @@
           <div class="cam-placeholder" id="qrPlaceholder">
             <div style="font-size:42px;">▣</div>
             <div id="qrStatus">Start scanner to read visitor pass</div>
-            <button type="button" class="btn btn-primary" id="qrStartInsideBtn" onclick="startQrScanner()" style="margin-top:4px;">Start Camera</button>
+            <button type="button" class="btn btn-primary" id="qrStartInsideBtn" onclick="startQrScanner()" style="margin-top:4px;">Scanner info</button>
           </div>
         </div>
         <div id="qrLiveStatus" class="time-text">Camera is not started</div>
@@ -297,7 +297,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeQrScanner()">Close</button>
-      <button class="btn" id="qrStartBtn" onclick="startQrScanner()">Start Camera</button>
+      <button class="btn" id="qrStartBtn" onclick="startQrScanner()">Scanner info</button>
       <button class="btn btn-primary" id="qrSubmitBtn" onclick="submitQrToken()">Register Scan</button>
     </div>
   </div>
@@ -621,8 +621,8 @@ function resetQrScannerUi(scope, clearManual=false){
 function openQrScanner(){
   openModal("qrScanModal");
   resetQrScannerUi("modal", true);
-  qrEl("modal","status").textContent="Starting camera…";
-  qrEl("modal","liveStatus").textContent="Opening scanner";
+  qrEl("modal","status").textContent="Paste a demo visitor token below.";
+  qrEl("modal","liveStatus").textContent="Manual entry";
   startQrScanner("modal");
 }
 

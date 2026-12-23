@@ -622,3 +622,14 @@ body {
 }
 
 @media(max-width:380px) { .stats-grid { grid-template-columns:1fr; } }
+
+.mobile-nav{display:none}
+@media(max-width:960px){
+ .mobile-nav{display:flex;flex:none;overflow-x:auto;align-items:center;background:#fff;padding:6px;gap:4px;border-bottom:1px solid var(--bd)}
+ .mobile-nav .nav-link{white-space:nowrap;flex:none;margin:0;padding:9px 10px;font-size:12px}
+ .mobile-nav .nav-link .ni{display:none}
+ .topbar{height:auto;flex-wrap:wrap;gap:8px;padding:10px 14px}
+ .topbar-right{flex-wrap:wrap;gap:6px}
+ .page-body>*{flex-shrink:0}
+ .content-grid,.card{min-width:0}
+}
